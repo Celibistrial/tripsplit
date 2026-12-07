@@ -1,13 +1,21 @@
-import { ArrowRight, Clock3, History, MapPin, Plus, Receipt, Route as RouteIcon, Wallet } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowRight, Clock3, History, Plus, Receipt, Wallet } from 'lucide-react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar, Badge, Button, Card, cx, EmptyState, SectionTitle } from '../components/ui';
-import { CATEGORY_META, dayLabel, fmtDate, fmtDateTime, legMode, MODE_META, plural, timeAgo } from '../lib/meta';
+import { CATEGORY_META, dayLabel, fmtDate, fmtDateTime, legMode, MODE_META, plural, stopCode, timeAgo } from '../lib/meta';
 import { formatMoney } from '../lib/money';
 import { computeBalances } from '../lib/settle';
-import type { Expense } from '../lib/types';
+import type { Expense, Stop } from '../lib/types';
 import { useTripCtx } from './context';
 import SettlementPanel, { useSettlement } from './Settlement';
+
+/** Where the group is right now, going by the stop times. */
+function useWhere(stops: Stop[]) {
+  const now = Date.now();
+  const current = [...stops].reverse().find((s) => s.arrival != null && s.arrival <= now && (s.departure == null || s.departure > now));
+  const next = stops.find((s) => s.arrival != null && s.arrival > now);
+  return { current, next, shown: current ?? next ?? stops[0] };
+}
 
 export default function Overview() {
   const ctx = useTripCtx();
@@ -17,80 +25,97 @@ export default function Overview() {
   const real = expenses.filter((e) => e.kind !== 'settlement');
   const total = real.reduce((a, e) => a + e.amount, 0);
   const mine = me ? balances[me.id] : null;
+  const where = useWhere(stops);
 
   return (
-    <div className="rise space-y-5">
-      {/* stat cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="min-w-0 p-4">
-          <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-ink-3 uppercase"><Wallet className="size-3.5" /> Group spend</p>
-          <p className="num mt-1 font-display text-3xl font-extrabold">{formatMoney(total, cur)}</p>
-          {trip.budget ? <BudgetBar spent={total} budget={trip.budget} cur={cur} /> : <p className="mt-1 text-xs text-ink-3">{plural(real.length, 'expense')} · {formatMoney(members.length ? Math.round(total / members.length) : 0, cur)} avg / person</p>}
-        </Card>
-        <Card className={cx('min-w-0 p-4', mine && mine.net > 0 && 'border-good/30', mine && mine.net < 0 && 'border-bad/30')}>
-          <p className="text-xs font-semibold tracking-wide text-ink-3 uppercase">Your balance</p>
+    <div className="space-y-4 sm:space-y-5">
+      {/* the pass: one ticket, three stubs */}
+      <section className="ticket rise sm:flex" aria-label="Trip summary">
+        <div className="on-brand min-w-0 px-5 pt-4 pb-5 sm:order-3 sm:w-[36%] sm:px-6 sm:py-5">
+          <p className="label">Your balance</p>
           {mine ? (
             <>
-              <p className={cx('num mt-1 font-display text-3xl font-extrabold', mine.net > 0 ? 'text-good' : mine.net < 0 ? 'text-bad' : '')}>
-                {mine.net === 0 ? 'All square' : formatMoney(Math.abs(mine.net), cur)}
+              <p className="num mt-1.5 font-display text-[46px] leading-none font-black tracking-[-0.01em] sm:text-[52px]">
+                {mine.net === 0 ? 'All square' : formatMoney(mine.net, cur, { sign: true })}
               </p>
-              <p className="mt-1 text-xs text-ink-3">{mine.net > 0 ? 'the group owes you' : mine.net < 0 ? 'you owe the group' : 'nothing owed either way'} · you paid {formatMoney(mine.paid, cur)}, your share {formatMoney(mine.consumed, cur)}</p>
+              <p className="mt-2 text-[13px] leading-snug font-medium text-ink-2">
+                {mine.net > 0 ? 'the group owes you' : mine.net < 0 ? 'you owe the group' : 'nothing owed either way'} · you paid {formatMoney(mine.paid, cur)}, your share {formatMoney(mine.consumed, cur)}
+              </p>
             </>
           ) : <p className="mt-2 text-sm text-ink-3">—</p>}
-        </Card>
-        <NextStopCard />
-      </div>
+        </div>
+        <div className="perf-h sm:hidden" aria-hidden />
+        <div className="perf-v hidden sm:order-2 sm:block" aria-hidden />
+        <div className="flex min-w-0 flex-1 sm:order-1">
+          <div className="min-w-0 flex-1 px-5 py-4 sm:px-6 sm:py-5">
+            <p className="label">Group spend</p>
+            <p className="num mt-1.5 font-display text-[32px] leading-none font-black sm:text-[40px]">{formatMoney(total, cur)}</p>
+            {trip.budget
+              ? <BudgetBar spent={total} budget={trip.budget} cur={cur} />
+              : <p className="mt-2 text-xs leading-snug text-ink-3">{plural(real.length, 'expense')} · {formatMoney(members.length ? Math.round(total / members.length) : 0, cur)} avg / person</p>}
+          </div>
+          <div className="my-4 border-l-2 border-dashed border-line sm:hidden" aria-hidden />
+          <div className="perf-v hidden sm:block" aria-hidden />
+          <NextStop where={where} count={stops.length} />
+        </div>
+      </section>
 
-      {/* route strip */}
-      <Card className="min-w-0 p-4">
-        <SectionTitle action={<Link to={`/t/${trip.id}/route`} className="flex items-center gap-1 text-sm font-semibold text-brand">Edit route <ArrowRight className="size-4" /></Link>}>Route</SectionTitle>
-        <div className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-1">
+      {/* itinerary strip */}
+      <Card className="rise rise-1 min-w-0 overflow-hidden p-4 sm:p-5">
+        <SectionTitle action={<Link to={`/t/${trip.id}/route`} className="tlink flex items-center gap-1 text-sm">Edit route <ArrowRight className="size-4" /></Link>}>Route</SectionTitle>
+        <ol className="no-scrollbar -mx-4 flex items-start overflow-x-auto px-4 pt-1 sm:-mx-5 sm:px-5">
           {stops.map((s, i) => {
             const next = stops[i + 1];
             const lm = next ? legMode(legs, s, next) : undefined;
             const M = MODE_META[lm ?? 'car'];
+            const here = where.current?.id === s.id;
             return (
-              <div key={s.id} className="flex shrink-0 items-center gap-1">
-                <span className={cx('flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold', i === 0 || i === stops.length - 1 ? 'border-brand/30 bg-brand-soft text-brand' : 'border-line bg-surface-2')}>
-                  <MapPin className="size-3.5" /> {s.name}
-                </span>
+              <li key={s.id} className={cx('flex items-start', next ? 'min-w-[124px] flex-1' : 'shrink-0')}>
+                <div className="shrink-0">
+                  <p className="label">{String(i + 1).padStart(2, '0')}</p>
+                  <p className={cx('mt-1 font-display text-[28px] leading-none font-black', here && '-mx-1.5 rounded-md bg-brand px-1.5 text-brand-ink')}>{stopCode(s.name)}</p>
+                  <p className="mt-1.5 max-w-[92px] truncate text-xs font-medium text-ink-2" title={s.name}>{s.name}</p>
+                </div>
                 {next && (
-                  <span className={cx('flex items-center gap-0.5 px-1', !lm && 'opacity-40')} title={M.label}>
-                    <span className="h-px w-3 bg-line" /><M.Icon className="size-4" style={{ color: M.color }} /><span className="h-px w-3 bg-line" />
-                  </span>
+                  <div className={cx('mt-[19px] flex min-w-9 flex-1 items-center px-2', !lm && 'opacity-45')} title={M.label}>
+                    <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3/60" />
+                    <span className="mx-1 flex size-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface"><M.Icon className="tint-fg size-3.5" style={{ '--c': M.color } as CSSProperties} /></span>
+                    <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3/60" />
+                  </div>
                 )}
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ol>
       </Card>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
-        <div className="space-y-5 lg:col-span-3">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-5">
+        <div className="space-y-4 sm:space-y-5 lg:col-span-3">
           <LiveBalances />
-          <Card className="min-w-0 p-4">
-            <SectionTitle action={<Link to={`/t/${trip.id}/expenses`} className="flex items-center gap-1 text-sm font-semibold text-brand">All <ArrowRight className="size-4" /></Link>}>Latest expenses</SectionTitle>
+          <Card className="rise rise-3 min-w-0 p-4 sm:p-5">
+            <SectionTitle action={<Link to={`/t/${trip.id}/expenses`} className="tlink flex items-center gap-1 text-sm">All <ArrowRight className="size-4" /></Link>}>Latest expenses</SectionTitle>
             {real.length === 0 ? (
               <EmptyState icon={<Receipt className="size-5" />} title="No expenses yet" body="Add the first one. It takes about five seconds."
                 action={!ctx.closed && <Button size="sm" icon={<Plus className="size-4" />} onClick={() => ctx.openExpense()}>Add expense</Button>} />
             ) : (
-              <ul className="-mx-2">
+              <ul className="-mx-2 -mb-1">
                 {expenses.slice(0, 6).map((e) => <ExpenseRow key={e.id} e={e} />)}
               </ul>
             )}
           </Card>
         </div>
-        <div className="space-y-5 lg:col-span-2">
+        <div className="space-y-4 sm:space-y-5 lg:col-span-2">
           <SettlementPanel compact />
-          <Card className="min-w-0 p-4">
-            <SectionTitle><span className="flex items-center gap-2"><History className="size-4 text-ink-3" /> Activity</span></SectionTitle>
+          <Card className="rise rise-3 min-w-0 p-4 sm:p-5">
+            <SectionTitle><span className="flex items-center gap-2"><History className="size-[18px] text-ink-3" /> Activity</span></SectionTitle>
             {activity.length === 0 ? <p className="text-sm text-ink-3">Nothing yet.</p> : (
-              <ol className="space-y-2.5">
+              <ol className="relative">
+                <span className="route-line absolute top-2 bottom-2 left-[4px] w-[2px] opacity-50" aria-hidden />
                 {activity.slice(0, 8).map((a) => (
-                  <li key={a.id} className="flex gap-2.5 text-sm">
-                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand" />
-                    <span className="min-w-0 flex-1 text-ink-2">{a.text}</span>
-                    <span className="shrink-0 text-xs text-ink-3">{timeAgo(a.at)}</span>
+                  <li key={a.id} className="relative flex gap-3 py-1.5 text-sm">
+                    <span className="mt-[5px] size-2.5 shrink-0 rounded-full border-2 border-ink bg-surface" />
+                    <span className="min-w-0 flex-1 leading-snug text-ink-2">{a.text}</span>
+                    <span className="label mt-0.5 shrink-0 normal-case">{timeAgo(a.at)}</span>
                   </li>
                 ))}
               </ol>
@@ -106,32 +131,28 @@ function BudgetBar({ spent, budget, cur }: { spent: number; budget: number; cur:
   const pct = Math.min(100, (spent / budget) * 100);
   const over = spent > budget;
   return (
-    <div className="mt-2">
+    <div className="mt-3">
       <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-        <div className={cx('h-full rounded-full transition-all', over ? 'bg-bad' : pct > 80 ? 'bg-warn' : 'bg-good')} style={{ width: `${pct}%` }} />
+        <div className={cx('grow-x h-full rounded-full transition-all', over ? 'bg-bad' : pct > 80 ? 'bg-warn' : 'bg-ink')} style={{ width: `${pct}%` }} />
       </div>
-      <p className={cx('mt-1 text-xs', over ? 'font-semibold text-bad' : 'text-ink-3')}>
+      <p className={cx('mt-1.5 text-xs leading-snug', over ? 'font-semibold text-bad' : 'text-ink-3')}>
         {over ? `${formatMoney(spent - budget, cur)} over the ${formatMoney(budget, cur)} budget` : `${Math.round(pct)}% of ${formatMoney(budget, cur)} budget · ${formatMoney(budget - spent, cur)} left`}
       </p>
     </div>
   );
 }
 
-function NextStopCard() {
-  const { stops } = useTripCtx();
-  const now = Date.now();
-  const current = [...stops].reverse().find((s) => s.arrival != null && s.arrival <= now && (s.departure == null || s.departure > now));
-  const next = stops.find((s) => s.arrival != null && s.arrival > now);
-  const s = current ?? next ?? stops[0];
+function NextStop({ where, count }: { where: ReturnType<typeof useWhere>; count: number }) {
+  const { current, next, shown: s } = where;
   return (
-    <Card className="min-w-0 p-4">
-      <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-ink-3 uppercase"><RouteIcon className="size-3.5" /> {current ? 'You are in' : next ? 'Next stop' : 'Starting from'}</p>
-      <p className="mt-1 truncate font-display text-3xl font-extrabold">{s?.name ?? '—'}</p>
-      <p className="mt-1 flex items-center gap-1 text-xs text-ink-3">
-        <Clock3 className="size-3.5" />
-        {current ? (current.departure ? `until ${fmtDateTime(current.departure)}` : 'final stop') : next?.arrival ? `arriving ${fmtDateTime(next.arrival)}` : `${stops.length} stops planned`}
+    <div className="min-w-0 flex-1 px-5 py-4 sm:px-6 sm:py-5">
+      <p className="label">{current ? 'You are in' : next ? 'Next stop' : 'Starting from'}</p>
+      <p className="mt-1.5 truncate font-display text-[32px] leading-none font-black sm:text-[40px]">{s?.name ?? '—'}</p>
+      <p className="mt-3 flex items-start gap-1.5 text-xs leading-snug text-ink-3">
+        <Clock3 className="mt-px size-3.5 shrink-0" />
+        {current ? (current.departure ? `until ${fmtDateTime(current.departure)}` : 'final stop') : next?.arrival ? `arriving ${fmtDateTime(next.arrival)}` : `${count} stops planned`}
       </p>
-    </Card>
+    </div>
   );
 }
 
@@ -151,11 +172,14 @@ function LiveBalances() {
   const bal = useMemo(() => computeBalances(members.map((m) => m.id), expenses, asOf), [members, expenses, asOf]);
   const max = Math.max(1, ...Object.values(bal).map((b) => Math.abs(b.net)));
   const sorted = [...members].sort((a, b) => (bal[b.id]?.net ?? 0) - (bal[a.id]?.net ?? 0));
+  const pos = idx ?? days.length - 1;
 
   return (
-    <Card className="min-w-0 p-4">
-      <SectionTitle action={<Badge tone={idx == null ? 'good' : 'sea'}>{idx == null ? '● Live' : `End of Day ${idx + 1}`}</Badge>}>Balances</SectionTitle>
-      <ul className="space-y-2.5">
+    <Card className="rise rise-2 min-w-0 p-4 sm:p-5">
+      <SectionTitle action={idx == null
+        ? <Badge tone="good"><span className="live-dot" /> Live</Badge>
+        : <Badge tone="brand">End of Day {idx + 1}</Badge>}>Balances</SectionTitle>
+      <ul className="space-y-3">
         {sorted.map((m) => {
           const n = bal[m.id]?.net ?? 0;
           const w = (Math.abs(n) / max) * 50;
@@ -163,28 +187,36 @@ function LiveBalances() {
           const notYet = m.joinedAt > (asOf ?? Date.now());
           return (
             <li key={m.id} className="flex items-center gap-3">
-              <Avatar name={m.name} color={m.color} size={30} dim={notYet} />
-              <div className="w-24 min-w-0 sm:w-32">
-                <p className="truncate text-sm font-semibold">{m.name}</p>
-                <p className="text-[11px] text-ink-3">{notYet ? `joins ${fmtDate(m.joinedAt)}` : gone ? 'left the trip' : n > 0 ? 'gets back' : n < 0 ? 'owes' : 'settled'}</p>
+              <Avatar name={m.name} color={m.color} size={34} dim={notYet} />
+              <div className="w-[84px] min-w-0 sm:w-32">
+                <p className="truncate text-[15px] leading-tight font-semibold">{m.name}</p>
+                <p className="mt-0.5 truncate text-xs text-ink-3">{notYet ? `joins ${fmtDate(m.joinedAt)}` : gone ? 'left the trip' : n > 0 ? 'gets back' : n < 0 ? 'owes' : 'settled'}</p>
               </div>
-              <div className="relative h-6 flex-1">
-                <div className="absolute inset-y-0 left-1/2 w-px bg-line" />
-                <div className={cx('absolute inset-y-1 rounded-md transition-all duration-300', n >= 0 ? 'left-1/2 bg-good/80' : 'right-1/2 bg-bad/80')} style={{ width: `${w}%` }} />
+              <div className="relative hidden h-7 min-w-0 flex-1 min-[360px]:block" aria-hidden>
+                <div className="absolute inset-y-0 left-1/2 w-px bg-ink-3/50" />
+                <div
+                  className={cx('absolute inset-y-[7px] transition-all duration-300', n >= 0 ? 'grow-x left-1/2 rounded-r-[4px] bg-good' : 'grow-x-r right-1/2 rounded-l-[4px] bg-bad')}
+                  style={{ width: `${w}%` }}
+                />
               </div>
-              <p className={cx('num w-24 text-right text-sm font-bold', n > 0 ? 'text-good' : n < 0 ? 'text-bad' : 'text-ink-3')}>{formatMoney(n, cur, { sign: true })}</p>
+              <p className={cx('num ml-auto w-[104px] shrink-0 text-right font-display text-[19px] leading-none font-extrabold min-[360px]:ml-0', n > 0 ? 'text-good' : n < 0 ? 'text-bad' : 'text-ink-3')}>{formatMoney(n, cur, { sign: true })}</p>
             </li>
           );
         })}
       </ul>
       {days.length > 1 && (
-        <div className="mt-4 border-t border-line pt-3">
-          <label className="flex items-center justify-between text-xs font-semibold text-ink-3">
-            <span>Time travel: balances at the end of each day</span>
-            {idx != null && <button className="text-brand" onClick={() => setIdx(null)}>Back to now</button>}
+        <div className="mt-5 border-t border-dashed border-line pt-3.5">
+          <label className="flex items-center justify-between gap-3" htmlFor="time-travel">
+            <span className="label">Time travel · balance at the end of each day</span>
+            {idx != null && <button type="button" className="tlink shrink-0 text-xs" onClick={() => setIdx(null)}>Back to now</button>}
           </label>
-          <input type="range" min={0} max={days.length - 1} value={idx ?? days.length - 1} onChange={(e) => setIdx(Number(e.target.value))} className="mt-2 w-full accent-[var(--brand)]" aria-label="Balance as of day" />
-          <div className="flex justify-between text-[10px] text-ink-3"><span>Day 1 · {fmtDate(days[0])}</span><span>Day {days.length} · {fmtDate(days[days.length - 1])}</span></div>
+          <input
+            id="time-travel" type="range" min={0} max={days.length - 1} value={pos}
+            onChange={(e) => setIdx(Number(e.target.value))}
+            className="range mt-1" aria-label="Balance as of day"
+            style={{ '--fill': `${days.length > 1 ? (pos / (days.length - 1)) * 100 : 100}%` } as CSSProperties}
+          />
+          <div className="label flex justify-between normal-case"><span>Day 1 · {fmtDate(days[0])}</span><span>Day {days.length} · {fmtDate(days[days.length - 1])}</span></div>
         </div>
       )}
     </Card>
@@ -198,23 +230,24 @@ export function ExpenseRow({ e }: { e: Expense }) {
   const isS = e.kind === 'settlement';
   const C = CATEGORY_META[e.category] ?? CATEGORY_META.other;
   const mineShare = ctx.me && e.participants.includes(ctx.me.id);
+  const tint = isS ? 'var(--sea)' : C.color;
   return (
     <li>
-      <button onClick={() => ctx.openExpense(e)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-surface-2">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: isS ? 'var(--sea)' : C.color }}>
-          {isS ? <Wallet className="size-4.5" /> : <C.Icon className="size-4.5" />}
+      <button onClick={() => ctx.openExpense(e)} className="group flex w-full items-center gap-3 rounded-[10px] px-2 py-2.5 text-left transition hover:bg-surface-2/70">
+        <span className="tint flex size-10 shrink-0 items-center justify-center rounded-[10px]" style={{ '--c': tint } as CSSProperties}>
+          {isS ? <Wallet className="size-[18px]" /> : <C.Icon className="size-[18px]" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-[15px] font-semibold">{e.title}</span>
+            <span className="truncate text-[15px] leading-tight font-semibold">{e.title}</span>
             {e.isFixed && <Badge tone="sea">Fixed</Badge>}
             {e.originalCurrency && <Badge>{e.originalCurrency}</Badge>}
           </span>
-          <span className="block truncate text-xs text-ink-3">
+          <span className="mt-0.5 block truncate text-xs text-ink-3">
             {isS ? 'Payment' : `${payer?.name ?? '?'} paid`} · {dayLabel(e.date, ctx.trip.startDate)} · {isS ? `to ${ctx.memberById.get(e.participants[0])?.name}` : `${plural(e.participants.length, 'person', 'people')}${mineShare ? ' incl. you' : ''}`}
           </span>
         </span>
-        <span className="num shrink-0 text-right text-[15px] font-bold">{formatMoney(e.amount, cur)}</span>
+        <span className="num shrink-0 text-right font-display text-[19px] leading-none font-extrabold">{formatMoney(e.amount, cur)}</span>
       </button>
     </li>
   );

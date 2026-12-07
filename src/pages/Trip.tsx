@@ -1,10 +1,10 @@
-import { BarChart3, Cloud, CloudOff, Home as HomeIcon, Lock, Plus, Receipt, Route as RouteIcon, Share2, Users, WifiOff } from 'lucide-react';
+import { ArrowLeft, BarChart3, CloudOff, Home as HomeIcon, Lock, Plus, Receipt, Route as RouteIcon, Share2, Users, WifiOff } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { Logo, ThemeToggle } from '../components/Chrome';
 import { Badge, Button, cx, ErrorBox, Spinner } from '../components/ui';
 import { useAuth } from '../lib/auth';
-import { fmtDate } from '../lib/meta';
+import { fmtTicketDate } from '../lib/meta';
 import { useTrip } from '../lib/useTrip';
 import type { Expense } from '../lib/types';
 import { TripContext, type ExpensePreset, type TripCtx } from '../trip/context';
@@ -58,9 +58,10 @@ export default function TripPage() {
   if (!ready || (!data.trip && !data.error) || (data.loading && !data.error)) return <TripSkeleton />;
   if (data.error && !data.trip) {
     return (
-      <div className="mx-auto max-w-md px-4 py-20">
-        <ErrorBox>{data.error}</ErrorBox>
-        <Link to="/" className="mt-4 inline-block text-sm font-semibold text-brand">← Back home</Link>
+      <div className="mx-auto max-w-md px-4 py-16">
+        <Logo />
+        <div className="mt-8"><ErrorBox>{data.error}</ErrorBox></div>
+        <Link to="/" className="tlink mt-5 inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="size-4" /> Back home</Link>
       </div>
     );
   }
@@ -76,51 +77,72 @@ export default function TripPage() {
     openExpense: (e, preset) => setEditing((s) => ({ open: true, expense: e ?? null, preset, n: s.n + 1 })),
   };
 
+  const tabLink = (to: string) => `/t/${trip.id}${to ? `/${to}` : ''}`;
+  const dockTab = ({ to, label, Icon }: typeof TABS[number]) => (
+    <NavLink key={label} to={tabLink(to)} end={to === ''} className={({ isActive }) => cx(
+      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] py-2 text-[10px] leading-none font-semibold tracking-wide transition',
+      isActive ? 'text-[#ffc530]' : 'text-[#f4f0e7]/65 active:text-[#f4f0e7]',
+    )}>
+      <Icon className="size-5" /> {label}
+    </NavLink>
+  );
+
   return (
     <TripContext.Provider value={ctx}>
-      <div className="min-h-dvh pb-24 sm:pb-10">
+      <div className="min-h-dvh pb-32 sm:pb-12">
         {/* header */}
-        <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-md no-print">
-          <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5">
+        <header className="no-print sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-md">
+          <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
             <Logo small />
             <div className="ml-auto flex items-center gap-1">
               <SyncPill online={online} pending={data.pending} />
               <ThemeToggle />
-              <Button size="sm" variant="secondary" icon={<Share2 className="size-4" />} onClick={() => setInvite(true)}>
+              <Button size="sm" variant="secondary" aria-label="Invite" className="max-sm:w-10 max-sm:px-0" icon={<Share2 className="size-4" />} onClick={() => setInvite(true)}>
                 <span className="hidden sm:inline">Invite</span>
               </Button>
             </div>
           </div>
         </header>
 
-        <div className="mx-auto max-w-5xl px-4">
-          <div className="rise pt-5 pb-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-[28px] leading-tight font-extrabold tracking-tight sm:text-4xl">{trip.name}</h1>
-              {ctx.closed && <Badge tone="warn"><Lock className="size-3" /> Closed</Badge>}
-              {trip.isDemo && <Badge tone="sea">Demo</Badge>}
-            </div>
-            <p className="mt-1 text-sm text-ink-3">
-              {fmtDate(trip.startDate)} – {fmtDate(trip.endDate, { day: 'numeric', month: 'short', year: 'numeric' })} · {data.stops.length} stops · {data.members.length} people · {trip.currency}
+        <div className="mx-auto max-w-6xl px-4">
+          {/* trip title */}
+          <div className="rise pt-5 pb-4 sm:pt-8 sm:pb-6">
+            <p className="label flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{fmtTicketDate(trip.startDate)} – {fmtTicketDate(trip.endDate, true)}</span>
+              <span aria-hidden className="text-line-strong/40">/</span>
+              <span>{data.stops.length} stops</span>
+              <span aria-hidden className="text-line-strong/40">/</span>
+              <span>{data.members.length} people</span>
+              <span aria-hidden className="text-line-strong/40">/</span>
+              <span>{trip.currency}</span>
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="min-w-0 font-display text-[40px] leading-[0.92] font-black tracking-[-0.01em] break-words uppercase sm:text-[64px]">{trip.name}</h1>
+              {(ctx.closed || trip.isDemo) && (
+                <span className="flex items-center gap-1.5 sm:self-end sm:pb-2">
+                  {ctx.closed && <Badge tone="warn"><Lock className="size-3" /> Closed</Badge>}
+                  {trip.isDemo && <Badge tone="sea">Demo</Badge>}
+                </span>
+              )}
+            </div>
           </div>
 
           {/* desktop tabs */}
-          <nav className="no-print sticky top-[53px] z-20 -mx-4 mb-4 hidden gap-1 border-b border-line bg-bg/85 px-4 backdrop-blur-md sm:flex">
+          <nav className="no-print sticky top-[57px] z-20 -mx-4 mb-5 hidden items-center gap-1 border-y border-line bg-bg/90 px-4 py-2 backdrop-blur-md sm:flex">
             {TABS.map(({ to, label, Icon }) => (
-              <NavLink key={label} to={`/t/${trip.id}${to ? `/${to}` : ''}`} end={to === ''} className={({ isActive }) => cx(
-                'flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition',
-                isActive ? 'border-brand text-ink' : 'border-transparent text-ink-3 hover:text-ink',
+              <NavLink key={label} to={tabLink(to)} end={to === ''} className={({ isActive }) => cx(
+                'flex h-9 items-center gap-2 rounded-[9px] px-3 text-sm font-semibold transition duration-150',
+                isActive ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
               )}>
                 <Icon className="size-4" /> {label}
               </NavLink>
             ))}
             {!ctx.closed && (
-              <Button size="sm" className="my-auto ml-auto" icon={<Plus className="size-4" />} onClick={() => ctx.openExpense()}>Add expense</Button>
+              <Button size="sm" className="ml-auto" icon={<Plus className="size-4" strokeWidth={2.5} />} onClick={() => ctx.openExpense()}>Add expense</Button>
             )}
           </nav>
 
-          <Suspense fallback={<div className="py-16 text-center"><Spinner /></div>}>
+          <Suspense fallback={<div className="flex justify-center py-16"><Spinner /></div>}>
             <Routes>
               <Route index element={<Overview />} />
               <Route path="route" element={<RouteTab />} />
@@ -132,28 +154,22 @@ export default function TripPage() {
           </Suspense>
         </div>
 
-        {/* mobile bottom bar */}
-        <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden">
-          <div className="relative grid grid-cols-5">
-            {TABS.map(({ to, label, Icon }) => (
-              <NavLink key={label} to={`/t/${trip.id}${to ? `/${to}` : ''}`} end={to === ''} className={({ isActive }) => cx(
-                'flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold',
-                isActive ? 'text-brand' : 'text-ink-3',
-              )}>
-                <Icon className="size-5" /> {label}
-              </NavLink>
-            ))}
+        {/* mobile dock: tabs with the add button in the middle, in thumb reach */}
+        <nav className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-bg via-bg/85 to-transparent px-3 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
+          <div className="pointer-events-auto mx-auto flex max-w-md items-stretch rounded-[20px] bg-[#17181c] p-1.5 shadow-pop ring-1 ring-white/10">
+            {TABS.slice(0, 2).map(dockTab)}
+            {!ctx.closed && (
+              <button
+                onClick={() => ctx.openExpense()}
+                aria-label="Add expense"
+                className="mx-1 flex w-[54px] shrink-0 items-center justify-center rounded-[14px] bg-[#f6b417] text-[#17181c] shadow-[inset_0_-2px_0_rgb(0_0_0/0.18)] transition active:scale-95 dark:bg-brand"
+              >
+                <Plus className="size-7" strokeWidth={2.5} />
+              </button>
+            )}
+            {TABS.slice(2).map(dockTab)}
           </div>
         </nav>
-        {!ctx.closed && (
-          <button
-            onClick={() => ctx.openExpense()}
-            aria-label="Add expense"
-            className="no-print fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-2xl bg-brand text-brand-ink shadow-[0_10px_24px_-8px_var(--brand)] active:scale-95 sm:hidden"
-          >
-            <Plus className="size-7" />
-          </button>
-        )}
       </div>
 
       <ExpenseForm
@@ -169,25 +185,38 @@ export default function TripPage() {
 }
 
 function SyncPill({ online, pending }: { online: boolean; pending: boolean }) {
-  if (!online) return <Badge tone="warn" className="mr-1"><WifiOff className="size-3" /> Offline · changes saved locally</Badge>;
+  if (!online) {
+    return (
+      <Badge tone="warn" className="mr-1 py-1.5">
+        <WifiOff className="size-3" /> Offline<span className="max-[430px]:sr-only"> · changes saved locally</span>
+      </Badge>
+    );
+  }
   return (
-    <span className="mr-1 hidden items-center gap-1.5 text-xs font-medium text-ink-3 sm:flex" title={pending ? 'Syncing your changes' : 'All changes synced live with your group'}>
-      {pending ? <CloudOff className="size-4 animate-pulse" /> : <Cloud className="size-4 text-good" />}
-      {pending ? 'Syncing…' : 'Live'}
+    <span className="label mr-1 flex items-center gap-1.5" title={pending ? 'Syncing your changes' : 'All changes synced live with your group'}>
+      {pending ? <CloudOff className="size-3.5 animate-pulse" /> : <span className="live-dot text-good" />}
+      <span className="max-sm:sr-only">{pending ? 'Syncing…' : 'Live'}</span>
     </span>
   );
 }
 
 function TripSkeleton() {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6" aria-busy="true" aria-label="Loading trip">
-      <div className="skeleton mb-3 h-9 w-64" />
-      <div className="skeleton mb-8 h-4 w-80" />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="skeleton h-28" /><div className="skeleton h-28" /><div className="skeleton h-28" />
+    <div aria-busy="true" aria-label="Loading trip">
+      <div className="border-b border-line">
+        <div className="mx-auto flex h-14 max-w-6xl items-center px-4"><div className="skeleton h-6 w-32" /></div>
       </div>
-      <div className="skeleton mt-4 h-64" />
+      <div className="mx-auto max-w-6xl px-4 pt-5 sm:pt-8">
+        <div className="skeleton h-3 w-56" />
+        <div className="skeleton mt-3 h-10 w-72 max-w-full sm:h-14 sm:w-96" />
+        <div className="skeleton mt-6 hidden h-[54px] sm:block" />
+        <div className="skeleton mt-5 h-52 rounded-[16px] sm:h-40" />
+        <div className="skeleton mt-4 h-28 rounded-[14px]" />
+        <div className="mt-4 grid gap-4 lg:grid-cols-5">
+          <div className="skeleton h-64 rounded-[14px] lg:col-span-3" />
+          <div className="skeleton h-64 rounded-[14px] lg:col-span-2" />
+        </div>
+      </div>
     </div>
   );
 }
-

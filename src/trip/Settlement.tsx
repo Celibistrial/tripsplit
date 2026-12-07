@@ -1,7 +1,7 @@
 import { ArrowRight, Check, Copy, HandCoins, MessageCircle, PartyPopper, Smartphone } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Avatar, Badge, Button, Card, EmptyState, SectionTitle, Sheet, errorMessage, useToast } from '../components/ui';
+import { Avatar, Badge, Button, Card, EmptyState, SectionTitle, Sheet, cx, errorMessage, useToast } from '../components/ui';
 import { addExpense } from '../lib/db';
 import { formatMoney, fromMinor } from '../lib/money';
 import { computeBalances, settle, type Transfer } from '../lib/settle';
@@ -70,14 +70,14 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
 
   const body = transfers.length === 0 ? (
     compact ? (
-      <div className="flex items-center gap-3 rounded-xl bg-good-soft px-4 py-3 text-sm font-semibold text-good">
-        <PartyPopper className="size-5" /> All square! Nobody owes anybody.
+      <div className="flex items-center gap-3 rounded-[10px] bg-good-soft px-4 py-3 text-sm font-semibold text-good">
+        <PartyPopper className="size-5 shrink-0" /> All square! Nobody owes anybody.
       </div>
     ) : (
       <EmptyState icon={<PartyPopper className="size-6" />} title="All square!" body="Every balance is zero — nobody owes anybody anything." />
     )
   ) : (
-    <ul className="divide-y divide-line">
+    <ul className="divide-y divide-dashed divide-line">
       {shown.map((t, i) => {
         const from = memberById.get(t.from);
         const to = memberById.get(t.to);
@@ -86,26 +86,26 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
           ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(to?.name ?? '')}&am=${fromMinor(t.amount, 'INR').toFixed(2)}&cu=INR&tn=${encodeURIComponent(`TripSplit ${trip.name}`)}`
           : null;
         return (
-          <li key={`${t.from}-${t.to}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+          <li key={`${t.from}-${t.to}-${i}`} className={cx('flex items-center gap-x-3 gap-y-2 py-3 first:pt-1 last:pb-1', !compact && 'max-sm:flex-wrap')}>
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <span className="flex shrink-0 -space-x-2">
-                <Avatar name={from?.name ?? '?'} color={from?.color ?? '#888'} size={30} ring />
-                <Avatar name={to?.name ?? '?'} color={to?.color ?? '#888'} size={30} ring />
+                <Avatar name={from?.name ?? '?'} color={from?.color ?? '#888'} size={compact ? 28 : 32} ring />
+                <Avatar name={to?.name ?? '?'} color={to?.color ?? '#888'} size={compact ? 28 : 32} ring />
               </span>
-              <div className="min-w-0 text-sm leading-snug">
-                <span className="font-semibold">{from?.name ?? 'Someone'}</span>
-                <ArrowRight className="mx-1 inline size-3.5 text-ink-3" aria-label="pays" />
-                <span className="font-semibold">{to?.name ?? 'Someone'}</span>
+              <div className="flex min-w-0 items-center text-[15px] leading-snug">
+                <span className="truncate font-semibold">{from?.name ?? 'Someone'}</span>
+                <ArrowRight className="mx-1 size-3.5 shrink-0 text-ink-3" aria-label="pays" />
+                <span className="truncate font-semibold">{to?.name ?? 'Someone'}</span>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="num font-display text-lg font-bold">{money(t.amount)}</span>
+            <div className="ml-auto flex items-center gap-2">
+              <span className={cx('num font-display leading-none font-extrabold', compact ? 'text-[20px]' : 'text-[22px]')}>{money(t.amount)}</span>
               {upiHref && (
-                <a href={upiHref} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-sea-soft px-3 text-sm font-semibold text-sea hover:brightness-95" title={`Pay ${to?.name} via UPI (${upi})`}>
+                <a href={upiHref} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-sea-soft px-3 text-[13.5px] font-semibold text-sea hover:brightness-95" title={`Pay ${to?.name} via UPI (${upi})`}>
                   <Smartphone className="size-4" /> UPI
                 </a>
               )}
-              <Button size="sm" variant="secondary" icon={<Check className="size-4" />} onClick={() => setConfirm(t)}>
+              <Button size="sm" variant="secondary" className="max-sm:h-10" icon={compact ? undefined : <Check className="size-4" />} onClick={() => setConfirm(t)}>
                 {compact ? 'Paid' : 'Mark paid'}
               </Button>
             </div>
@@ -116,29 +116,29 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
   );
 
   return (
-    <Card className="p-4 sm:p-5">
+    <Card className={cx('min-w-0 p-4 sm:p-5', compact && 'rise rise-2')}>
       <SectionTitle
         action={transfers.length > 0 && !compact ? (
-          <div className="no-print flex gap-1.5">
+          <div className="no-print flex gap-1">
             <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={copy}>Copy</Button>
             <a
               href={`https://wa.me/?text=${encodeURIComponent(planText)}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-good hover:bg-good-soft"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13.5px] font-semibold text-good hover:bg-good-soft"
             >
               <MessageCircle className="size-4" /> WhatsApp
             </a>
           </div>
-        ) : compact && transfers.length > 0 ? <Badge tone="brand">{transfers.length} payment{transfers.length === 1 ? '' : 's'}</Badge> : undefined}
+        ) : compact && transfers.length > 0 ? <Badge>{transfers.length} payment{transfers.length === 1 ? '' : 's'}</Badge> : undefined}
       >
-        <span className="flex items-center gap-2"><HandCoins className="size-5 text-brand" /> Settle up</span>
+        <span className="flex items-center gap-2"><HandCoins className="size-5 text-ink-3" /> Settle up</span>
       </SectionTitle>
 
       {!compact && transfers.length > 0 && (
-        <p className="mb-2 text-sm text-ink-3">
+        <p className="mb-2 max-w-2xl text-sm text-ink-3">
           {exact
-            ? <>This is the <b className="text-ink-2">minimum possible number of payments</b> (proved optimal) to settle every balance. Circular debts are cancelled out automatically.</>
+            ? <>This is the <b className="text-ink">minimum possible number of payments</b> (proved optimal) to settle every balance. Circular debts are cancelled out automatically.</>
             : <>A near-optimal plan (at most one payment fewer than the number of people with a balance).</>}
         </p>
       )}
@@ -146,14 +146,14 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
       {body}
 
       {compact && transfers.length > 4 && (
-        <Link to={`/t/${trip.id}/report`} className="mt-2 inline-block text-sm font-semibold text-brand">See all {transfers.length} payments →</Link>
+        <Link to={`/t/${trip.id}/report`} className="tlink mt-3 inline-flex items-center gap-1 text-sm">See all {transfers.length} payments <ArrowRight className="size-4" /></Link>
       )}
       {compact && transfers.length > 0 && transfers.length <= 4 && (
-        <Link to={`/t/${trip.id}/report`} className="mt-2 inline-block text-sm font-semibold text-brand">Full report →</Link>
+        <Link to={`/t/${trip.id}/report`} className="tlink mt-3 inline-flex items-center gap-1 text-sm">Full report <ArrowRight className="size-4" /></Link>
       )}
 
       {ctx.closed && transfers.length > 0 && !compact && (
-        <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-xs text-ink-3">
+        <p className="mt-3 rounded-[10px] bg-surface-2 px-3 py-2 text-xs text-ink-2">
           The trip is closed, so expenses are locked. Pay each other (UPI or cash) and tap “Mark paid” as you go. Balances update for everyone.
         </p>
       )}
@@ -172,15 +172,17 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
         {confirm && (
           <div className="py-2 text-center">
             <div className="flex items-center justify-center gap-3">
-              <Avatar name={name(confirm.from)} color={memberById.get(confirm.from)?.color ?? '#888'} size={44} />
-              <ArrowRight className="size-5 text-ink-3" />
-              <Avatar name={name(confirm.to)} color={memberById.get(confirm.to)?.color ?? '#888'} size={44} />
+              <Avatar name={name(confirm.from)} color={memberById.get(confirm.from)?.color ?? '#888'} size={48} />
+              <span className="flex w-16 items-center" aria-hidden>
+                <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3" /><ArrowRight className="size-4 text-ink-3" />
+              </span>
+              <Avatar name={name(confirm.to)} color={memberById.get(confirm.to)?.color ?? '#888'} size={48} />
             </div>
-            <p className="mt-4 text-[15px]">
-              Confirm that <b>{name(confirm.from)}</b> has paid <b>{name(confirm.to)}</b>
+            <p className="mt-4 text-[15px] text-ink-2">
+              Confirm that <b className="text-ink">{name(confirm.from)}</b> has paid <b className="text-ink">{name(confirm.to)}</b>
             </p>
-            <p className="num mt-1 font-display text-3xl font-extrabold">{money(confirm.amount)}</p>
-            <p className="mt-3 text-sm text-ink-3">This is saved as a settlement payment. It updates everyone’s balances but doesn’t count as trip spending.</p>
+            <p className="num mt-1 font-display text-5xl font-black">{money(confirm.amount)}</p>
+            <p className="mx-auto mt-3 max-w-sm text-sm text-ink-3">This is saved as a settlement payment. It updates everyone’s balances but doesn’t count as trip spending.</p>
           </div>
         )}
       </Sheet>
