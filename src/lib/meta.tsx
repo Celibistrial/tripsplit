@@ -1,0 +1,77 @@
+import { Bed, Bike, Bus, Car, Footprints, Plane, ShoppingBag, Sparkles, TrainFront, UtensilsCrossed, CarTaxiFront, Shapes } from 'lucide-react';
+import type { Category, TravelMode } from './types';
+
+export const MODE_META: Record<TravelMode, { label: string; Icon: typeof Car; kmh: number; color: string }> = {
+  car: { label: 'Car / Cab', Icon: Car, kmh: 55, color: '#f2542d' },
+  bus: { label: 'Bus', Icon: Bus, kmh: 45, color: '#a855f7' },
+  train: { label: 'Train', Icon: TrainFront, kmh: 60, color: '#0e7c86' },
+  flight: { label: 'Flight', Icon: Plane, kmh: 600, color: '#0ea5e9' },
+  bike: { label: 'Bike / 2-wheeler', Icon: Bike, kmh: 35, color: '#eab308' },
+  walk: { label: 'Walking', Icon: Footprints, kmh: 4.5, color: '#10b981' },
+};
+
+export const CATEGORY_META: Record<Category, { label: string; Icon: typeof Car; color: string }> = {
+  stay: { label: 'Stay', Icon: Bed, color: '#6366f1' },
+  food: { label: 'Food', Icon: UtensilsCrossed, color: '#f2542d' },
+  transport: { label: 'Transport', Icon: CarTaxiFront, color: '#0e7c86' },
+  activities: { label: 'Activities', Icon: Sparkles, color: '#eab308' },
+  shopping: { label: 'Shopping', Icon: ShoppingBag, color: '#ec4899' },
+  other: { label: 'Other', Icon: Shapes, color: '#7b8496' },
+};
+
+/* ---------- dates ---------- */
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** ms → value for <input type="datetime-local"> in local time */
+export function toLocalInput(t: number | null | undefined): string {
+  if (t == null) return '';
+  const d = new Date(t);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export function toDateInput(t: number | null | undefined): string {
+  return toLocalInput(t).slice(0, 10);
+}
+export function fromLocalInput(s: string): number | null {
+  if (!s) return null;
+  const t = new Date(s).getTime();
+  return Number.isNaN(t) ? null : t;
+}
+/** 'YYYY-MM-DD' → local midnight */
+export function fromDateInput(s: string): number | null {
+  if (!s) return null;
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+}
+
+export function fmtDate(t: number, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) {
+  return new Date(t).toLocaleDateString('en-IN', opts);
+}
+export function fmtDateTime(t: number) {
+  return new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+export function fmtTime(t: number) {
+  return new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+}
+
+/** "Day 3" relative to the trip start (calendar days, local time) */
+export function tripDay(t: number, start: number): number {
+  const a = new Date(start); a.setHours(0, 0, 0, 0);
+  const b = new Date(t); b.setHours(0, 0, 0, 0);
+  return Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
+}
+
+export function timeAgo(t: number): string {
+  const s = Math.round((Date.now() - t) / 1000);
+  if (s < 45) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return fmtDate(t);
+}
+
+export function fmtDuration(hours: number): string {
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
+  const h = Math.floor(hours);
+  const m = Math.round((hours - h) * 60);
+  if (h >= 48) return `${Math.round(hours / 24)} days`;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}

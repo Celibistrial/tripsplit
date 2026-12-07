@@ -1,0 +1,10 @@
+{
+  "name": "TripSplit",
+  "short_name": "TripSplit",
+  "description": "Plan multi-stop group trips and settle expenses fairly.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f1e9",
+  "theme_color": "#f2542d",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

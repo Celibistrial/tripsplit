@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- design tokens ---------- */
+:root {
+  --bg: #f6f1e9;
+  --surface: #fffdf9;
+  --surface-2: #f0e9dd;
+  --line: #e4dccd;
+  --ink: #1b2233;
+  --ink-2: #4a5468;
+  --ink-3: #7b8496;
+  --brand: #f2542d;
+  --brand-ink: #ffffff;
+  --brand-soft: #fde4dc;
+  --sea: #0e7c86;
+  --sea-soft: #d5eef0;
+  --good: #15803d;
+  --good-soft: #dcfce7;
+  --bad: #c2410c;
+  --bad-soft: #ffedd5;
+  --warn: #a16207;
+  --warn-soft: #fef3c7;
+  --shadow: 0 1px 0 rgba(27, 34, 51, 0.04), 0 8px 24px -12px rgba(27, 34, 51, 0.18);
+}
+
+.dark {
+  --bg: #0f1420;
+  --surface: #161c2b;
+  --surface-2: #1d2537;
+  --line: #2a3349;
+  --ink: #eef1f7;
+  --ink-2: #b4bccd;
+  --ink-3: #7f899e;
+  --brand: #ff6a45;
+  --brand-ink: #1a0d08;
+  --brand-soft: #3a1d15;
+  --sea: #3cc4cf;
+  --sea-soft: #12343a;
+  --good: #4ade80;
+  --good-soft: #10301d;
+  --bad: #fb923c;
+  --bad-soft: #3a2210;
+  --warn: #facc15;
+  --warn-soft: #3a3010;
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-sea: var(--sea);
+  --color-sea-soft: var(--sea-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --shadow-card: var(--shadow);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  color-scheme: light;
+}
+html.dark { color-scheme: dark; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+
+.num { font-variant-numeric: tabular-nums; }
+
+/* paper grain on the background — subtle, cheap, pure CSS */
+.grain {
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* dashed route line */
+.route-line {
+  background-image: linear-gradient(var(--line) 50%, transparent 50%);
+  background-size: 2px 10px;
+  background-repeat: repeat-y;
+  background-position: center;
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.28s ease-out both; }
+
+@keyframes shimmer { 0% { background-position: -200px 0; } 100% { background-position: calc(200px + 100%) 0; } }
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--surface-2) 40%, var(--surface)), var(--surface-2));
+  background-size: 200px 100%;
+  animation: shimmer 1.2s infinite linear;
+  border-radius: 12px;
+}
+
+.leaflet-container { font-family: var(--font-sans); background: var(--surface-2); }
+.dark .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+
+input[type="date"], input[type="datetime-local"] { min-height: 2.75rem; }
+.dark input[type="date"]::-webkit-calendar-picker-indicator,
+.dark input[type="datetime-local"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+
+/* hide number spinners */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+}

@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+.firebase
+*-debug.log
+firebase-debug.log
+firestore-debug.log
+.DS_Store
+.vscode/*
+.idea
+test-results
+!.env.emulator

@@ -1,0 +1,89 @@
+rules_version = '2';
+
+// TripSplit security rules.
+// - Anyone signed in who knows a trip id (it is the secret inside the invite link) can preview the
+//   trip and its member list so they can join or claim their placeholder.
+// - Only trip members can read or write the route, expenses and activity.
+// - Only admins can change trip settings, roles, join/leave times or close the trip.
+// - Money can only be written as positive integer minor units, and expense edits must bump `version`
+//   by exactly one (optimistic concurrency: a stale editor's write is rejected, never silently merged).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function tripPath(tripId) { return /databases/$(database)/documents/trips/$(tripId); }
+    function tripNow(tripId) { return get(tripPath(tripId)).data; }
+    function tripAfter(tripId) { return getAfter(tripPath(tripId)).data; }
+    function isMember(tripId) { return signedIn() && request.auth.uid in tripNow(tripId).memberUids; }
+    function isMemberAfter(tripId) { return signedIn() && request.auth.uid in tripAfter(tripId).memberUids; }
+    function isAdminAfter(tripId) { return signedIn() && request.auth.uid in tripAfter(tripId).adminUids; }
+    function isAdminNow(tripId) { return signedIn() && request.auth.uid in tripNow(tripId).adminUids; }
+    function openAfter(tripId) { return tripAfter(tripId).status == 'open'; }
+
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+    }
+
+    match /trips/{tripId} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.auth.uid in request.resource.data.adminUids
+        && request.auth.uid in request.resource.data.memberUids;
+      // admins can change anything; anyone else may only add their own uid to memberUids (joining)
+      allow update: if signedIn() && (
+        request.auth.uid in resource.data.adminUids
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
+          && request.resource.data.memberUids.toSet().hasAll(resource.data.memberUids.toSet())
+          && request.resource.data.memberUids.toSet().difference(resource.data.memberUids.toSet()).hasOnly([request.auth.uid])
+        )
+      );
+      allow delete: if signedIn() && request.auth.uid in resource.data.adminUids;
+
+      match /members/{memberId} {
+        allow read: if signedIn();
+        allow create: if isAdminAfter(tripId)
+          || (isMemberAfter(tripId) && request.resource.data.uid == request.auth.uid && request.resource.data.role == 'member');
+        allow update: if isAdminAfter(tripId)
+          || (isMemberAfter(tripId)
+              && (resource.data.uid == request.auth.uid || (resource.data.uid == null && request.resource.data.uid == request.auth.uid))
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'upi', 'uid', 'color']));
+        allow delete: if isAdminNow(tripId);
+      }
+
+      match /stops/{id} {
+        allow read: if isMember(tripId);
+        allow create, update: if isMemberAfter(tripId) && request.resource.data.order is number;
+        allow delete: if isMember(tripId);
+      }
+
+      match /legs/{id} {
+        allow read: if isMember(tripId);
+        allow write: if isMemberAfter(tripId);
+      }
+
+      match /expenses/{id} {
+        allow read: if isMember(tripId);
+        allow create: if isMemberAfter(tripId) && openAfter(tripId)
+          && request.resource.data.amount is int && request.resource.data.amount > 0
+          && request.resource.data.participants is list && request.resource.data.participants.size() > 0;
+        allow update: if isMemberAfter(tripId) && openAfter(tripId)
+          && request.resource.data.amount is int && request.resource.data.amount > 0
+          && request.resource.data.version == resource.data.version + 1;
+        allow delete: if isMember(tripId) && tripNow(tripId).status == 'open';
+      }
+
+      match /activity/{id} {
+        allow read: if isMember(tripId);
+        allow create: if isMemberAfter(tripId);
+      }
+
+      match /presence/{uid} {
+        allow read: if isMember(tripId);
+        allow write: if isMember(tripId) && uid == request.auth.uid;
+      }
+    }
+  }
+}
