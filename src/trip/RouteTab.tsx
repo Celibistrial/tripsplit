@@ -214,7 +214,7 @@ export default function RouteTab() {
     <div className="rise">
       {/* totals strip */}
       <Card className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3.5 sm:px-5">
-        <div className="grid min-w-0 basis-full grid-cols-[auto_auto_1fr_1fr] divide-x divide-dashed divide-line sm:flex sm:basis-auto">
+        <div className="grid min-w-0 basis-full grid-cols-2 gap-y-3 min-[380px]:flex min-[380px]:divide-x min-[380px]:divide-dashed min-[380px]:divide-line sm:basis-auto">
           <Stat label="Stops" value={String(stops.length)} />
           <Stat label="Journeys" value={String(totals.legs)} />
           <Stat label="Distance" value={totals.estimated ? `~${fmtKm(totals.km)}` : '—'} />
@@ -310,9 +310,9 @@ export default function RouteTab() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 px-3 first:pl-0 sm:px-5">
-      <div className="label truncate">{label}</div>
-      <div className="num mt-1 truncate font-display text-[22px] leading-none font-extrabold sm:text-[26px]">{value}</div>
+    <div className="min-[380px]:flex-auto min-[380px]:px-2.5 min-[380px]:first:pl-0 sm:flex-none sm:px-5">
+      <div className="label whitespace-nowrap">{label}</div>
+      <div className="num mt-1 font-display text-[21px] leading-none font-extrabold whitespace-nowrap sm:text-[26px]">{value}</div>
     </div>
   );
 }

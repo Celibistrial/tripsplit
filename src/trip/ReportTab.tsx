@@ -247,10 +247,10 @@ export default function ReportTab() {
 
           <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
             {/* category donut */}
-            <Card className="p-4 sm:p-5">
+            <Card className="flex flex-col p-4 sm:p-5">
               <SectionTitle>Spending by category</SectionTitle>
-              <div className="flex flex-col items-center gap-5 sm:flex-row">
-                <div className="relative size-48 shrink-0">
+              <div className="flex flex-1 flex-col items-center gap-5 sm:flex-row sm:gap-6">
+                <div className="relative size-48 shrink-0 lg:size-52">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={categoryData} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={0} stroke={colors.surface} strokeWidth={categoryData.length > 1 ? 2 : 0} startAngle={90} endAngle={-270} isAnimationActive={false}>

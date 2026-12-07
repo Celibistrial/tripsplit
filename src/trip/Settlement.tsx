@@ -86,8 +86,8 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
           ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(to?.name ?? '')}&am=${fromMinor(t.amount, 'INR').toFixed(2)}&cu=INR&tn=${encodeURIComponent(`TripSplit ${trip.name}`)}`
           : null;
         return (
-          <li key={`${t.from}-${t.to}-${i}`} className={cx('flex items-center gap-x-3 gap-y-2 py-3 first:pt-1 last:pb-1', !compact && 'max-sm:flex-wrap')}>
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <li key={`${t.from}-${t.to}-${i}`} className={cx('flex items-center gap-x-3 gap-y-2 py-3 first:pt-1 last:pb-1', compact ? 'max-[380px]:flex-wrap' : 'max-sm:flex-wrap')}>
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 max-[380px]:basis-full">
               <span className="flex shrink-0 -space-x-2">
                 <Avatar name={from?.name ?? '?'} color={from?.color ?? '#888'} size={compact ? 28 : 32} ring />
                 <Avatar name={to?.name ?? '?'} color={to?.color ?? '#888'} size={compact ? 28 : 32} ring />

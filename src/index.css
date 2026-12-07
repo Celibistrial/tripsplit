@@ -118,6 +118,8 @@
   .font-mono { font-stretch: 80%; }
 }
 
+/* component classes live in the components layer so Tailwind utilities can still override them */
+@layer components {
 .num { font-variant-numeric: tabular-nums; }
 
 /* ticket field label: tiny, mono, uppercase */
@@ -255,17 +257,6 @@
   border-radius: 10px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
-  }
-  .skeleton { animation: none; }
-}
-
 /* ---------- range slider (time travel) ---------- */
 .range {
   -webkit-appearance: none;
@@ -297,6 +288,18 @@
 /* ---------- scrollbars for horizontal strips ---------- */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton { animation: none; }
+}
 
 /* ---------- map ---------- */
 .leaflet-container { font-family: var(--font-sans); background: var(--surface-2); }

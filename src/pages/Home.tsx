@@ -72,7 +72,7 @@ export default function Home() {
         <section className="grid items-center gap-x-10 gap-y-10 pt-6 pb-4 sm:pt-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:pb-10">
           <div className="rise min-w-0">
             <p className="label flex items-center gap-2"><span className="inline-block h-px w-6 bg-ink-3" aria-hidden /> Group trips, minus the awkward maths</p>
-            <h1 className="mt-4 font-display text-[clamp(40px,13.4vw,92px)] leading-[0.88] font-black tracking-[-0.015em] whitespace-nowrap uppercase lg:text-[clamp(64px,7vw,92px)]">
+            <h1 className="mt-4 font-display text-[clamp(34px,12.3vw,92px)] leading-[0.88] font-black tracking-[-0.015em] whitespace-nowrap uppercase lg:text-[clamp(64px,7vw,92px)]">
               Plan the route.<br />Split the bill.<br />
               <span className="relative mt-[0.06em] inline-block -rotate-[1.2deg] rounded-[0.08em] bg-brand px-[0.12em] pt-[0.03em] pb-[0.01em] text-brand-ink">Stay friends.</span>
             </h1>
@@ -84,7 +84,7 @@ export default function Home() {
               <Button size="lg" variant="secondary" className="max-sm:px-4" loading={demoBusy} icon={<Compass className="size-5" />} onClick={startDemo}>Try the demo trip</Button>
             </div>
             <form onSubmit={join} className="mt-4 flex max-w-sm gap-2">
-              <Input aria-label="Join code" placeholder="Have a code? K7Q2XP" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} className="h-11 py-0 font-mono text-[13px] tracking-[0.14em] uppercase placeholder:tracking-[0.04em]" />
+              <Input aria-label="Join code" placeholder="Have a code? K7Q2XP" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} className="h-11 min-w-0 py-0 font-mono text-[13px] tracking-[0.14em] uppercase placeholder:tracking-[0.04em]" />
               <Button type="submit" variant="sea" icon={<Ticket className="size-4" />}>Join</Button>
             </form>
           </div>
@@ -159,7 +159,7 @@ export default function Home() {
 /** The product in one picture: a boarding pass for the demo trip, with the settlement on its stub. */
 function HeroPass() {
   const field = (k: string, v: string) => (
-    <div className="min-w-0"><p className="label">{k}</p><p className="num mt-1 truncate font-display text-xl leading-none font-extrabold">{v}</p></div>
+    <div className="min-w-0"><p className="label">{k}</p><p className="num mt-1 font-display text-[17px] leading-none font-extrabold whitespace-nowrap min-[380px]:text-xl">{v}</p></div>
   );
   return (
     <div className="rise rise-2 relative mx-auto w-full max-w-[440px] select-none lg:mr-0" aria-hidden>
@@ -172,15 +172,15 @@ function HeroPass() {
         </div>
         <div className="px-5 pt-5 pb-5">
           <div className="flex items-center gap-3">
-            <div><p className="font-display text-[56px] leading-[0.85] font-black sm:text-[64px]">DEL</p><p className="mt-1.5 text-xs font-medium text-ink-2">Delhi</p></div>
+            <div><p className="font-display text-[48px] leading-[0.85] font-black min-[380px]:text-[56px] sm:text-[64px]">DEL</p><p className="mt-1.5 text-xs font-medium text-ink-2">Delhi</p></div>
             <div className="flex flex-1 items-center pb-5">
               <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3" />
               <span className="mx-1.5 flex size-8 items-center justify-center rounded-full bg-brand text-brand-ink"><TrainFront className="size-4" /></span>
               <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3" />
             </div>
-            <div className="text-right"><p className="font-display text-[56px] leading-[0.85] font-black sm:text-[64px]">UDR</p><p className="mt-1.5 text-xs font-medium text-ink-2">Udaipur</p></div>
+            <div className="text-right"><p className="font-display text-[48px] leading-[0.85] font-black min-[380px]:text-[56px] sm:text-[64px]">UDR</p><p className="mt-1.5 text-xs font-medium text-ink-2">Udaipur</p></div>
           </div>
-          <div className="mt-5 grid grid-cols-4 gap-3 border-t border-dashed border-line pt-4">
+          <div className="mt-5 grid grid-cols-[auto_auto_auto_auto] justify-between gap-2 border-t border-dashed border-line pt-4">
             {field('Date', '03 DEC')}{field('Stops', '5')}{field('People', '4')}{field('Spend', '₹27,300')}
           </div>
         </div>

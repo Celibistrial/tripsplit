@@ -80,7 +80,7 @@ export default function TripPage() {
   const tabLink = (to: string) => `/t/${trip.id}${to ? `/${to}` : ''}`;
   const dockTab = ({ to, label, Icon }: typeof TABS[number]) => (
     <NavLink key={label} to={tabLink(to)} end={to === ''} className={({ isActive }) => cx(
-      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] py-2 text-[10px] leading-none font-semibold tracking-wide transition',
+      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] py-2 text-[10px] leading-none font-semibold tracking-wide transition max-[359px]:text-[9px] max-[359px]:tracking-normal',
       isActive ? 'text-[#ffc530]' : 'text-[#f4f0e7]/65 active:text-[#f4f0e7]',
     )}>
       <Icon className="size-5" /> {label}
