@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import { MODE_META, legMode } from '../lib/meta';
 import type { Leg, Stop, TravelMode } from '../lib/types';
@@ -13,13 +13,25 @@ interface Props {
 type Located = Stop & { lat: number; lng: number };
 
 function numberIcon(n: number, kind: 'origin' | 'dest' | 'mid') {
-  const bg = kind === 'origin' ? 'var(--sea)' : kind === 'dest' ? 'var(--brand)' : 'var(--ink)';
+  const bg = kind === 'dest' ? 'var(--brand)' : kind === 'origin' ? 'var(--ink)' : 'var(--surface)';
+  const fg = kind === 'dest' ? 'var(--brand-ink)' : kind === 'origin' ? 'var(--bg)' : 'var(--ink)';
   return L.divIcon({
     className: '',
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-    html: `<div style="width:28px;height:28px;border-radius:999px;background:${bg};color:var(--bg);display:flex;align-items:center;justify-content:center;font:700 12px/1 Inter,sans-serif;border:2px solid var(--surface);box-shadow:0 2px 6px rgba(0,0,0,.3)">${n}</div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+    html: `<div style="width:30px;height:30px;border-radius:999px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font:800 15px/1 Archivo,sans-serif;font-stretch:74%;border:2px solid var(--ink);box-shadow:0 2px 0 rgba(0,0,0,.18)">${n}</div>`,
   });
+}
+
+/** follows the light/dark toggle so the map tiles match the theme */
+function useIsDark() {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  useEffect(() => {
+    const obs = new MutationObserver(() => setDark(document.documentElement.classList.contains('dark')));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+  return dark;
 }
 
 function FitBounds({ points }: { points: [number, number][] }) {
@@ -40,6 +52,7 @@ export default function RouteMap({ stops, legs, className }: Props) {
     [stops],
   );
   const points = located.map(({ s }) => [s.lat, s.lng] as [number, number]);
+  const dark = useIsDark();
 
   // Segments only between consecutive stops that both have coordinates.
   const segments = useMemo(() => {
@@ -66,6 +79,14 @@ export default function RouteMap({ stops, legs, className }: Props) {
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <FitBounds points={points} />
+      {/* ink casing under each coloured leg keeps the route readable on any tile */}
+      {segments.map((seg) => (
+        <Polyline
+          key={`${seg.key}-case`}
+          positions={[[seg.from.lat, seg.from.lng], [seg.to.lat, seg.to.lng]]}
+          pathOptions={{ color: dark ? '#111110' : '#17181c', weight: 7, opacity: dark ? 0.9 : 0.85, lineCap: 'round', interactive: false }}
+        />
+      ))}
       {segments.map((seg) => (
         <Polyline
           key={seg.key}
@@ -73,7 +94,7 @@ export default function RouteMap({ stops, legs, className }: Props) {
           pathOptions={{
             color: MODE_META[seg.mode].color,
             weight: 4,
-            opacity: 0.9,
+            opacity: 1,
             dashArray: seg.mode === 'flight' ? '8 10' : seg.mode === 'walk' ? '2 8' : undefined,
             lineCap: 'round',
           }}

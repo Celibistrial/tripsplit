@@ -7,8 +7,8 @@ import {
   ArrowDown, ArrowUp, CalendarClock, ChevronDown, Clock, Flag, GripVertical, LocateFixed, Map as MapIcon, MapPin, Pencil,
   Plus, Route as RouteIcon, StickyNote, Trash2,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Card, cx, EmptyState, errorMessage, Field, IconButton, Input, Sheet, Spinner, Textarea, useToast } from '../components/ui';
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Badge, Button, Card, cx, EmptyState, ErrorBox, errorMessage, Field, IconButton, Input, Sheet, Spinner, Textarea, useToast } from '../components/ui';
 import { addStop, deleteStop, moveStop, setLegMode, updateStop, updateTrip, newId, quick } from '../lib/db';
 import { estimateLeg, fmtKm, geocode } from '../lib/geo';
 import { fmtDateTime, fmtDuration, fromLocalInput, MODE_META, toLocalInput, tripDay, legMode } from '../lib/meta';
@@ -187,11 +187,11 @@ export default function RouteTab() {
 
   const mapCard = (
     <Card className="overflow-hidden">
-      <div className="relative h-72 lg:h-[calc(100dvh-220px)] lg:max-h-[640px] lg:min-h-[360px]">
+      <div className="relative h-72 lg:h-[calc(100dvh-230px)] lg:max-h-[640px] lg:min-h-[360px]">
         {located === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <div className="flex size-12 items-center justify-center rounded-2xl bg-sea-soft text-sea"><MapIcon className="size-6" /></div>
-            <p className="font-display font-bold">Nothing on the map yet</p>
+          <div className="grain flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full bg-brand text-brand-ink"><MapIcon className="size-6" /></div>
+            <p className="font-display text-xl font-extrabold">Nothing on the map yet</p>
             <p className="max-w-xs text-sm text-ink-3">We look up each stop on OpenStreetMap. If the lookup was skipped or failed, try again.</p>
             <Button size="sm" variant="sea" loading={locating} icon={<LocateFixed className="size-4" />} onClick={locateAll}>Locate stops</Button>
           </div>
@@ -213,33 +213,35 @@ export default function RouteTab() {
   return (
     <div className="rise">
       {/* totals strip */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line bg-surface px-4 py-3 shadow-card">
-        <Stat label="Stops" value={String(stops.length)} />
-        <Stat label="Journeys" value={String(totals.legs)} />
-        <Stat label="Est. distance" value={totals.estimated ? fmtKm(totals.km) : '—'} />
-        <Stat label="Est. travel" value={totals.estimated ? fmtDuration(totals.hours) : '—'} />
+      <Card className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3.5 sm:px-5">
+        <div className="grid min-w-0 basis-full grid-cols-[auto_auto_1fr_1fr] divide-x divide-dashed divide-line sm:flex sm:basis-auto">
+          <Stat label="Stops" value={String(stops.length)} />
+          <Stat label="Journeys" value={String(totals.legs)} />
+          <Stat label="Distance" value={totals.estimated ? `~${fmtKm(totals.km)}` : '—'} />
+          <Stat label="Travel" value={totals.estimated ? `~${fmtDuration(totals.hours)}` : '—'} />
+        </div>
         <div className="flex flex-wrap gap-1.5 sm:ml-auto">
           {(Object.entries(totals.mix) as [TravelMode, number][]).map(([m, n]) => {
             const { Icon, label, color } = MODE_META[m];
             return (
-              <span key={m} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-1 text-xs font-semibold text-ink-2" title={label}>
-                <Icon className="size-3.5" style={{ color }} /> {n}
+              <span key={m} className="num inline-flex h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-xs font-semibold text-ink-2" title={label}>
+                <Icon className="tint-fg size-3.5" style={{ '--c': color } as CSSProperties} /> {n}<span className="sr-only"> by {label}</span>
               </span>
             );
           })}
         </div>
-      </div>
+      </Card>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <div>
-          <div className="mb-3 lg:hidden">
-            <Button size="sm" variant="secondary" className="w-full" icon={<MapIcon className="size-4" />} onClick={() => setShowMap((v) => !v)}>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="min-w-0">
+          <div className="mb-4 lg:hidden">
+            <Button variant="secondary" className="w-full" icon={<MapIcon className="size-4" />} onClick={() => setShowMap((v) => !v)}>
               {showMap ? 'Hide map' : 'Show map'} <ChevronDown className={cx('size-4 transition', showMap && 'rotate-180')} />
             </Button>
-            {showMap && <div className="mt-3">{mapCard}</div>}
+            {showMap && <div className="rise mt-3">{mapCard}</div>}
           </div>
 
-          <InsertButton label="Add a stop before the start" onClick={() => setSheet({ mode: 'add', next: stops[0] })} compact />
+          <InsertButton label="Add a stop before the start" onClick={() => setSheet({ mode: 'add', next: stops[0] })} />
 
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={stops.map((s) => s.id)} strategy={verticalListSortingStrategy}>
@@ -271,11 +273,11 @@ export default function RouteTab() {
             </SortableContext>
           </DndContext>
 
-          <InsertButton label="Add a stop after the destination" onClick={() => setSheet({ mode: 'add', prev: stops[stops.length - 1] })} compact />
+          <InsertButton label="Add a stop after the destination" onClick={() => setSheet({ mode: 'add', prev: stops[stops.length - 1] })} />
         </div>
 
         <aside className="hidden lg:block">
-          <div className="sticky top-[118px]">{mapCard}</div>
+          <div className="sticky top-[126px]">{mapCard}</div>
         </aside>
       </div>
 
@@ -308,22 +310,26 @@ export default function RouteTab() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <div className="text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{label}</div>
-      <div className="num font-display text-lg font-bold">{value}</div>
+    <div className="min-w-0 px-3 first:pl-0 sm:px-5">
+      <div className="label truncate">{label}</div>
+      <div className="num mt-1 truncate font-display text-[22px] leading-none font-extrabold sm:text-[26px]">{value}</div>
     </div>
   );
 }
 
-function InsertButton({ label, onClick, compact }: { label: string; onClick: () => void; compact?: boolean }) {
+/** Railway column on the left of the itinerary. */
+const RAIL = 'relative w-9 shrink-0 sm:w-11';
+
+function InsertButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <div className={cx('flex justify-center', compact ? 'py-1' : 'py-0')}>
+    <div className="flex gap-2.5 sm:gap-3">
+      <div className={RAIL} aria-hidden />
       <button
         type="button"
         onClick={onClick}
-        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-ink-3 transition hover:bg-brand-soft hover:text-brand"
+        className="my-1.5 inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-line text-[13px] font-semibold text-ink-3 transition hover:border-ink-3 hover:bg-surface hover:text-ink"
       >
-        <Plus className="size-3.5" /> {label}
+        <Plus className="size-4" /> {label}
       </button>
     </div>
   );
@@ -343,52 +349,59 @@ function SortableStop({ stop, index, count, startDate, onEdit, onDelete, onUp, o
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cx('relative z-0', isDragging && 'z-10')}
+      className={cx('relative z-0 flex gap-2.5 sm:gap-3', isDragging && 'z-10')}
     >
-      <Card className={cx('flex items-stretch gap-1 p-2 pr-1 transition', isDragging && 'shadow-2xl ring-2 ring-brand/40')}>
-        <button
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          aria-label={`Drag to reorder ${stop.name}`}
-          className="flex w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 active:cursor-grabbing"
-        >
-          <GripVertical className="size-4" />
-        </button>
-
-        <div className={cx(
-          'mt-1 flex size-9 shrink-0 items-center justify-center rounded-full font-display text-sm font-bold',
-          isFirst ? 'bg-sea text-white dark:text-[#06222a]' : isLast ? 'bg-brand text-brand-ink' : 'bg-surface-2 text-ink',
+      {/* rail: the dashed line runs through every stop, the marker sits on it */}
+      <div className={RAIL} aria-hidden>
+        {!isDragging && <span className={cx('route-line absolute left-1/2 w-[2px] -translate-x-1/2', isFirst ? 'top-6' : 'top-0', isLast ? 'h-6' : 'bottom-0')} />}
+        <span className={cx(
+          'relative mx-auto mt-3 flex size-9 items-center justify-center rounded-full font-display text-[17px] leading-none font-extrabold sm:size-10',
+          isFirst ? 'bg-ink text-bg' : isLast ? 'bg-brand text-brand-ink shadow-[inset_0_0_0_1.5px_rgb(0_0_0/0.14)]' : 'border-[1.5px] border-ink bg-surface text-ink',
         )}>
-          {isFirst ? <MapPin className="size-4" /> : isLast ? <Flag className="size-4" /> : index + 1}
-        </div>
+          {isFirst ? <MapPin className="size-[18px]" /> : isLast ? <Flag className="size-[18px]" /> : index + 1}
+        </span>
+      </div>
 
-        <button type="button" onClick={onEdit} className="min-w-0 flex-1 px-2 py-1 text-left">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="max-w-full font-display text-base font-bold break-words">{stop.name}</span>
-            {isFirst && <Badge tone="sea">Origin</Badge>}
+      <Card className={cx(
+        'grid min-w-0 flex-1 grid-cols-[auto_1fr] transition sm:grid-cols-[auto_1fr_auto]',
+        isDragging ? 'border-ink shadow-pop' : 'hover:border-ink-3',
+      )}>
+        <button type="button" onClick={onEdit} className="col-span-2 min-w-0 rounded-t-[13px] border-b border-dashed border-line px-3.5 pt-3 pb-3 text-left sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:rounded-none sm:border-0 sm:py-3.5 sm:pr-2 sm:pl-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="max-w-full font-display text-base leading-none font-extrabold break-words" style={{ fontSize: 23 }}>{stop.name}</span>
+            {isFirst && <Badge tone="neutral" className="border-ink bg-ink text-bg">Origin</Badge>}
             {isLast && <Badge tone="brand">Destination</Badge>}
             {day != null && day >= 1 && <Badge>Day {day}</Badge>}
           </div>
-          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-3">
+          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] text-ink-3">
             {stop.arrival != null && <span className="inline-flex items-center gap-1"><CalendarClock className="size-3.5" /> Arrive {fmtDateTime(stop.arrival)}</span>}
             {stop.departure != null && <span className="inline-flex items-center gap-1"><CalendarClock className="size-3.5" /> Leave {fmtDateTime(stop.departure)}</span>}
             {stay != null && stay > 0 && <span className="inline-flex items-center gap-1"><Clock className="size-3.5" /> Stay {fmtDuration(stay)}</span>}
             {stop.arrival == null && stop.departure == null && stay == null && <span className="italic">Tap to add dates &amp; notes</span>}
           </div>
           {stop.notes && (
-            <p className="mt-1.5 flex items-start gap-1 text-[13px] text-ink-2">
+            <p className="mt-2 flex items-start gap-1.5 text-[13.5px] leading-snug text-ink-2">
               <StickyNote className="mt-0.5 size-3.5 shrink-0 text-ink-3" />
               <span className="line-clamp-2">{stop.notes}</span>
             </p>
           )}
         </button>
 
-        <div className="flex shrink-0 flex-col items-center justify-center sm:flex-row">
-          <IconButton label={`Move ${stop.name} up`} disabled={isFirst} onClick={onUp} className="size-8"><ArrowUp className="size-4" /></IconButton>
-          <IconButton label={`Move ${stop.name} down`} disabled={isLast} onClick={onDown} className="size-8"><ArrowDown className="size-4" /></IconButton>
-          <IconButton label={`Edit ${stop.name}`} onClick={onEdit} className="hidden size-8 sm:inline-flex"><Pencil className="size-4" /></IconButton>
-          <IconButton label={`Remove ${stop.name}`} disabled={count <= 2} onClick={onDelete} className="size-8 hover:text-bad"><Trash2 className="size-4" /></IconButton>
+        <button
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Drag to reorder ${stop.name}`}
+          className="row-start-2 m-1 flex h-10 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-[10px] text-ink-3 hover:bg-surface-2 hover:text-ink active:cursor-grabbing sm:col-start-1 sm:row-start-1 sm:mr-0 sm:h-auto sm:w-7"
+        >
+          <GripVertical className="size-4" />
+        </button>
+
+        <div className="col-start-2 row-start-2 m-1 flex shrink-0 items-center justify-end sm:col-start-3 sm:row-start-1 sm:mr-2">
+          <IconButton label={`Move ${stop.name} up`} disabled={isFirst} onClick={onUp}><ArrowUp className="size-4" /></IconButton>
+          <IconButton label={`Move ${stop.name} down`} disabled={isLast} onClick={onDown}><ArrowDown className="size-4" /></IconButton>
+          <IconButton label={`Edit ${stop.name}`} onClick={onEdit}><Pencil className="size-4" /></IconButton>
+          <IconButton label={`Remove ${stop.name}`} disabled={count <= 2} onClick={onDelete} className="hover:bg-bad-soft hover:text-bad"><Trash2 className="size-4" /></IconButton>
         </div>
       </Card>
     </div>
@@ -405,36 +418,42 @@ function LegRow({ from, to, mode, onMode, onInsert }: {
   const est = estimateLeg(from, to, effective);
 
   return (
-    <div className="relative flex gap-3 py-1 pl-[46px]">
-      <div className="route-line absolute top-0 bottom-0 left-[54px] w-[2px]" aria-hidden />
-      <div className="relative z-[1] min-w-0 flex-1 py-1">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="flex gap-2.5 sm:gap-3">
+      <div className={RAIL} aria-hidden>
+        <span className="route-line absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2" />
+      </div>
+      <div className="min-w-0 flex-1 py-2">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-label={`Travel mode from ${from.name} to ${to.name}: ${mode ? label : 'not set'}. Change`}
             className={cx(
-              'inline-flex items-center gap-1.5 rounded-full border bg-surface px-3 py-1.5 text-xs font-semibold transition hover:border-brand',
-              mode ? 'border-line text-ink' : 'border-dashed border-line text-ink-3',
+              'inline-flex h-10 items-center gap-2 rounded-full border bg-surface pr-2.5 pl-1.5 text-[13px] font-semibold transition hover:border-ink',
+              mode ? 'border-line text-ink' : 'border-dashed border-ink-3 text-ink-3',
+              open && 'border-ink',
             )}
           >
-            <Icon className="size-4" style={{ color: mode ? color : undefined }} />
+            <span className={cx('flex size-7 items-center justify-center rounded-full', mode && 'tint')} style={{ '--c': color } as CSSProperties}>
+              <Icon className="size-4" />
+            </span>
             {mode ? label : 'Mode not set'}
             <ChevronDown className={cx('size-3.5 text-ink-3 transition', open && 'rotate-180')} />
           </button>
           {est && (
-            <span className="num text-xs text-ink-3">
+            <span className="label num normal-case">
               ~{fmtKm(est.km)} · {fmtDuration(est.hours)}
             </span>
           )}
           <button
             type="button"
             onClick={onInsert}
-            className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-ink-3 transition hover:bg-brand-soft hover:text-brand"
+            className="ml-auto inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-full border border-dashed border-line px-2.5 text-[13px] font-semibold text-ink-3 transition hover:border-ink-3 hover:bg-surface hover:text-ink sm:border-transparent"
             aria-label={`Add a stop between ${from.name} and ${to.name}`}
+            title="Add a stop here"
           >
-            <Plus className="size-3.5" /> Add stop here
+            <Plus className="size-4" /> <span className="max-sm:sr-only">Add stop here</span>
           </button>
         </div>
         {open && (
@@ -450,11 +469,11 @@ function LegRow({ from, to, mode, onMode, onInsert }: {
                   aria-checked={active}
                   onClick={() => { onMode(m); setOpen(false); }}
                   className={cx(
-                    'flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[11px] font-semibold transition',
-                    active ? 'border-brand bg-brand-soft text-ink' : 'border-line bg-surface text-ink-2 hover:bg-surface-2',
+                    'flex flex-col items-center gap-1.5 rounded-[10px] border px-1 py-2.5 text-[11.5px] leading-tight font-semibold transition',
+                    active ? 'border-ink bg-ink text-bg' : 'border-line bg-surface text-ink-2 hover:border-ink-3',
                   )}
                 >
-                  <meta.Icon className="size-5" style={{ color: meta.color }} />
+                  <meta.Icon className={cx('size-5', !active && 'tint-fg')} style={{ '--c': meta.color } as CSSProperties} />
                   {meta.label}
                 </button>
               );
@@ -584,7 +603,7 @@ function StopSheet({ state, onClose, onAdd, onSave }: {
         <Field label="Notes">
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Hotel name, things to see, meeting point…" maxLength={1000} />
         </Field>
-        {error && <p className="text-sm text-bad" role="alert">{error}</p>}
+        {error && <ErrorBox>{error}</ErrorBox>}
         {busy && <div className="flex justify-center"><Spinner /></div>}
       </form>
     </Sheet>
