@@ -54,7 +54,7 @@ Built solo for **PromptWars × CodersOfIITP** (GDG IIT Patna).
 | Scenario | Behaviour |
 |---|---|
 | Person joins mid-trip | Not included in expenses dated before their join time unless an admin explicitly adds them. |
-| Person leaves early | Not included in expenses dated after they left. |
+| Person leaves early | Not included in expenses dated after they left. If they're marked as left after the fact, the admin is offered to re-split the affected expenses without them. |
 | Split among only some people | Only selected people get a share; everyone else's balance is untouched. |
 | Payer is part of the split | Payer is credited the full amount and debited their own share, so it cancels. Never "owed to themselves". |
 | Amounts that don't divide evenly | Largest-remainder rounding in integer paise. Totals always match exactly. |
@@ -78,13 +78,15 @@ Built solo for **PromptWars × CodersOfIITP** (GDG IIT Patna).
 11. **Placeholder members**: admins can add friends who aren't on the app yet, and those friends claim their spot later from the invite link.
 12. **Group budget** with a progress bar and over-budget warning.
 13. **Activity feed**: who added, edited, joined, left or moved what.
-14. **Conflict resolution UI**: if someone else saved an expense while you were editing it, you see their version and choose which to keep.
-15. **Smart category guess** from the expense title ("dinner" → food, "cab" → transport).
-16. **Search and filters** for expenses by category, person, fixed costs and payments, with per-person share totals.
-17. **CSV export** with per-person share columns, and **print / save as PDF** for the report.
-18. **QR code invites**, WhatsApp and native share sheet.
-19. **Google sign-in** (optional): links to your anonymous account so trips follow you across devices.
-20. **Dark mode** and a web-app manifest, so it can be added to the home screen.
+14. **Retroactive join/leave re-split**: change a join or leave time after the fact and TripSplit re-splits the affected expenses for you.
+15. **Settle up after closing**: the trip locks expenses when closed, but payments can still be recorded until everyone is square.
+16. **Conflict resolution UI**: if someone else saved an expense while you were editing it, you see their version and choose which to keep.
+17. **Smart category guess** from the expense title ("dinner" → food, "cab" → transport).
+18. **Search and filters** for expenses by category, person, fixed costs and payments, with per-person share totals.
+19. **CSV export** with per-person share columns, and **print / save as PDF** for the report.
+20. **QR code invites**, WhatsApp and native share sheet.
+21. **Google sign-in** (optional): links to your anonymous account so trips follow you across devices.
+22. **Dark mode** and a web-app manifest, so it can be added to the home screen.
 
 ---
 
@@ -105,7 +107,7 @@ Each member has `joinedAt` and optional `leftAt` timestamps. A member is *active
 
 - When you add an expense, the split defaults to **everyone active at the expense date**. Changing the date updates the default.
 - Inactive people are shown greyed out with the reason ("Joined 6 Dec (Day 4)"). Only an **admin** can tick them, which records an explicit override (`overrides` on the expense, shown as a badge).
-- If an admin later changes someone's join or leave time, any expense that now includes an inactive person without an override is flagged in the Expenses list.
+- If an admin changes someone's join or leave time **after** expenses were logged (e.g. marks Karan as having left on Day 5 morning), TripSplit lists every expense that would now charge them for time they weren't there and asks: **remove them** (each expense is re-split among the others in the same ratios, still adding up exactly) or **keep them in** (recorded as an admin override). It's all one atomic batch, so balances update for everyone at once. Any leftover mismatches are flagged in the Expenses list with one-tap *Remove / Keep* buttons for admins.
 
 ### Balances
 For every expense, the payer is credited the full amount and each participant (payer included) is debited their share:
@@ -132,9 +134,9 @@ That's O(2ⁿ·n), instant for groups up to 18 people with non-zero balances. It
 
 - **One document per item**: each stop, leg, expense and member is its own Firestore document, so two people adding things at once never overwrite each other.
 - **Field-level updates**: editing a stop only writes the fields you changed.
-- **Fractional ordering**: moving or inserting a stop writes a single `order` number between its neighbours, so concurrent reorders can't corrupt the list.
+- **Fractional ordering**: moving or inserting a stop writes a single `order` number between its neighbours, so concurrent reorders can't corrupt the list. Travel modes are stored per journey and carried through moves (the gap a stop leaves keeps its mode, and the two new journeys inherit the mode of the one it was dropped into).
 - **Optimistic concurrency for expenses**: every expense has a `version`. Edits run in a Firestore transaction that only applies if the version hasn't changed since you opened it. The security rules also require `version == previous + 1`, so a stale write is rejected server-side. If someone else saved first, you see their version and choose what to keep.
-- **Security rules** ([`firestore.rules`](firestore.rules)): only members can read or write a trip's route and expenses. Only admins can change trip settings, roles or join/leave times, or close the trip. Joining can only add *your own* uid. Money must be a positive integer. Expenses are locked once the trip is closed.
+- **Security rules** ([`firestore.rules`](firestore.rules)): only members can read or write a trip's route and expenses. Only admins can change trip settings, roles or join/leave times, close the trip, or include someone in an expense from before they joined. Joining can only add *your own* uid, with a join time near the server's clock (no backdating), and placeholders can only be claimed while joining. Expenses, stops and travel modes are schema-checked (positive integer money, known categories, split types and modes). Removed members lose access. Expenses are locked once the trip is closed (payments still allowed). The rules were tested against the emulator with an 83-case allow/deny matrix.
 
 ---
 
@@ -143,7 +145,7 @@ That's O(2ⁿ·n), instant for groups up to 18 people with non-zero balances. It
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, Recharts, Leaflet / react-leaflet, dnd-kit, lucide icons
 - **Backend:** Firebase Auth (anonymous + Google), Cloud Firestore (real-time, offline cache, security rules), Firebase Hosting
 - **APIs (optional, free, no keys):** OpenStreetMap tiles and Nominatim geocoding, Frankfurter exchange rates. Both fail gracefully.
-- **Testing:** Vitest (engine unit and fuzz tests), Playwright (two-browser end-to-end runs against the Firebase emulators)
+- **Testing:** Vitest (engine unit and fuzz tests), Playwright (two- and three-browser end-to-end runs against the Firebase emulators and the live site), an 83-case security-rules matrix
 
 Open-source libraries are listed in `package.json`. No boilerplate templates beyond `npm create vite`.
 
