@@ -84,14 +84,15 @@ export function computeShares(e: SplitInput): SplitResult {
 
     case 'shares': {
       const w = ids.map((id) => vals[id] ?? 0);
-      if (w.some((x) => !(x >= 0))) return { ok: false, error: 'Shares cannot be negative' };
-      if (w.reduce((a, b) => a + b, 0) <= 0) return { ok: false, error: 'Give at least one person a share' };
-      return { ok: true, shares: apportion(e.amount, ids, integerWeights(w), seed) };
+      if (w.some((x) => !Number.isFinite(x) || x < 0)) return { ok: false, error: 'Shares must be positive numbers' };
+      const iw = integerWeights(w);
+      if (iw.reduce((a, b) => a + b, 0) <= 0) return { ok: false, error: 'Give at least one person a share' };
+      return { ok: true, shares: apportion(e.amount, ids, iw, seed) };
     }
 
     case 'percent': {
       const p = ids.map((id) => vals[id] ?? 0);
-      if (p.some((x) => !(x >= 0))) return { ok: false, error: 'Percentages cannot be negative' };
+      if (p.some((x) => !Number.isFinite(x) || x < 0)) return { ok: false, error: 'Percentages must be positive numbers' };
       const total = p.reduce((a, b) => a + b, 0);
       if (Math.abs(total - 100) > 1e-6) return { ok: false, error: `Percentages add up to ${+total.toFixed(4)}%, not 100%` };
       return { ok: true, shares: apportion(e.amount, ids, integerWeights(p), seed) };
@@ -121,7 +122,8 @@ export interface ExpenseIssue {
 }
 
 /** Participants who were not active on the expense date and were not explicitly included by an admin. */
-export function eligibilityIssues(e: Pick<Expense, 'participants' | 'date' | 'overrides'>, members: Member[]): ExpenseIssue[] {
+export function eligibilityIssues(e: Pick<Expense, 'participants' | 'date' | 'overrides'> & { kind?: Expense['kind'] }, members: Member[]): ExpenseIssue[] {
+  if (e.kind === 'settlement') return []; // a payment between two people is never a shared cost
   const byId = new Map(members.map((m) => [m.id, m]));
   const overrides = new Set(e.overrides ?? []);
   const issues: ExpenseIssue[] = [];
@@ -132,4 +134,21 @@ export function eligibilityIssues(e: Pick<Expense, 'participants' | 'date' | 'ov
     else if (m.leftAt != null && e.date >= toMinute(m.leftAt)) issues.push({ memberId: id, reason: 'left' });
   }
   return issues;
+}
+
+/**
+ * Take one person out of an expense (used when an admin marks someone as left, or moves a join
+ * time, after expenses were already logged). Returns the fields to update, or null if they are
+ * the only participant. Exact and percent splits become proportional shares among the people
+ * left, so the remaining split keeps the same ratios and still adds up exactly.
+ */
+export function removeParticipant(e: Expense, memberId: string): Pick<Expense, 'participants' | 'splitType' | 'splitValues' | 'overrides'> | null {
+  const participants = e.participants.filter((p) => p !== memberId);
+  if (participants.length === 0 || participants.length === e.participants.length) return null;
+  const overrides = (e.overrides ?? []).filter((p) => p !== memberId);
+  if (e.splitType === 'equal') return { participants, splitType: 'equal', splitValues: null, overrides };
+  const w = Object.fromEntries(participants.map((p) => [p, Number(e.splitValues?.[p] ?? (e.splitType === 'shares' ? 1 : 0))]));
+  const total = Object.values(w).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
+  if (!(total > 0)) return { participants, splitType: 'equal', splitValues: null, overrides };
+  return { participants, splitType: 'shares', splitValues: w, overrides };
 }

@@ -9,15 +9,14 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, cx, EmptyState, errorMessage, Field, IconButton, Input, Sheet, Spinner, Textarea, useToast } from '../components/ui';
-import { addStop, deleteStop, moveStop, setLegMode, updateStop, updateTrip } from '../lib/db';
+import { addStop, deleteStop, moveStop, setLegMode, updateStop, updateTrip, newId, quick } from '../lib/db';
 import { estimateLeg, fmtKm, geocode } from '../lib/geo';
-import { fmtDateTime, fmtDuration, fromLocalInput, MODE_META, toLocalInput, tripDay } from '../lib/meta';
+import { fmtDateTime, fmtDuration, fromLocalInput, MODE_META, toLocalInput, tripDay, legMode } from '../lib/meta';
 import { TRAVEL_MODES, type Stop, type TravelMode } from '../lib/types';
 import { useTripCtx } from './context';
 
 const RouteMap = lazy(() => import('./RouteMap'));
 
-const legKey = (a: Stop, b: Stop) => `${a.id}__${b.id}`;
 
 function orderBetween(prev: Stop | undefined, next: Stop | undefined): number {
   if (prev && next) return (prev.order + next.order) / 2;
@@ -38,8 +37,9 @@ type SheetState =
 
 export default function RouteTab() {
   const ctx = useTripCtx();
-  const { trip, legs, isAdmin } = ctx;
+  const { trip, legs } = ctx;
   const toast = useToast();
+  const late = (e: unknown) => toast(errorMessage(e), 'bad');
   const [sheet, setSheet] = useState<SheetState>({ mode: 'closed' });
   const [showMap, setShowMap] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -70,11 +70,12 @@ export default function RouteTab() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const modeOf = (a?: Stop, b?: Stop): TravelMode | undefined => (a && b ? legs[legKey(a, b)]?.mode : undefined);
+  // a journey keeps its mode even if the two stops were later swapped (B→A reuses A→B)
+  const modeOf = (a?: Stop, b?: Stop): TravelMode | undefined => (a && b ? legMode(legs, a, b) : undefined);
 
-  /** Keep the trip's origin/destination labels in step with the route ends (admin only — rules). */
+  /** Keep the trip's origin/destination labels in step with the route ends. */
   const syncEnds = async (list: Stop[]) => {
-    if (!isAdmin || list.length === 0) return;
+    if (list.length === 0) return;
     const origin = list[0].name, destination = list[list.length - 1].name;
     if (origin !== trip.origin || destination !== trip.destination) {
       await updateTrip(trip.id, { origin, destination }).catch(() => {});
@@ -93,9 +94,20 @@ export default function RouteTab() {
     const list = arrayMove(stops, from, to);
     const s = list[to];
     const newOrder = orderBetween(list[to - 1], list[to + 1]);
+    // Carry travel modes through the move: the gap it leaves keeps the mode it had, and the two
+    // new journeys inherit the mode of the journey the stop was dropped into.
+    const pOld = stops[from - 1], nOld = stops[from + 1], pNew = list[to - 1], nNew = list[to + 1];
+    const into = modeOf(pNew, nNew);
+    const newLegs: { from: Stop; to: Stop; mode: TravelMode }[] = [];
+    const want = (a: Stop | undefined, b: Stop | undefined, mode: TravelMode | undefined) => {
+      if (a && b && mode && !modeOf(a, b)) newLegs.push({ from: a, to: b, mode });
+    };
+    want(pOld, nOld, modeOf(pOld, s) ?? modeOf(s, nOld));
+    want(pNew, s, into ?? modeOf(pOld, s));
+    want(s, nNew, into ?? modeOf(s, nOld));
     setPendingOrder((p) => ({ ...p, [s.id]: newOrder }));
     try {
-      await moveStop(trip.id, s, newOrder);
+      await quick(moveStop(trip.id, s, newOrder, newLegs), late);
       await syncEnds(list.map((x) => (x.id === s.id ? { ...x, order: newOrder } : x)));
     } catch (e) {
       setPendingOrder((p) => { const n = { ...p }; delete n[s.id]; return n; });
@@ -115,7 +127,7 @@ export default function RouteTab() {
     if (stops.length <= 2) { toast('A route needs at least an origin and a destination', 'bad'); return; }
     if (!confirm(`Remove ${s.name} from the route?`)) return;
     try {
-      await deleteStop(trip.id, s, stops[i - 1], stops[i + 1], modeOf(stops[i - 1], s));
+      await quick(deleteStop(trip.id, s, stops[i - 1], stops[i + 1], modeOf(stops[i - 1], s)), late);
       await syncEnds(stops.filter((x) => x.id !== s.id));
       toast(`Removed ${s.name}`);
     } catch (e) {
@@ -125,7 +137,7 @@ export default function RouteTab() {
 
   const setMode = async (a: Stop, b: Stop, mode: TravelMode) => {
     try {
-      await setLegMode(trip.id, a, b, mode);
+      await quick(setLegMode(trip.id, a, b, mode), late);
     } catch (e) {
       toast(errorMessage(e), 'bad');
     }
@@ -152,7 +164,7 @@ export default function RouteTab() {
     let km = 0, hours = 0, estimated = 0;
     const mix: Partial<Record<TravelMode, number>> = {};
     for (let i = 0; i < stops.length - 1; i++) {
-      const mode = legs[legKey(stops[i], stops[i + 1])]?.mode ?? 'car';
+      const mode = legMode(legs, stops[i], stops[i + 1]) ?? 'car';
       mix[mode] = (mix[mode] ?? 0) + 1;
       const est = estimateLeg(stops[i], stops[i + 1], mode);
       if (est) { km += est.km; hours += est.hours; estimated++; }
@@ -218,7 +230,7 @@ export default function RouteTab() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div>
           <div className="mb-3 lg:hidden">
             <Button size="sm" variant="secondary" className="w-full" icon={<MapIcon className="size-4" />} onClick={() => setShowMap((v) => !v)}>
@@ -248,7 +260,7 @@ export default function RouteTab() {
                       <LegRow
                         from={s}
                         to={stops[i + 1]}
-                        mode={legs[legKey(s, stops[i + 1])]?.mode}
+                        mode={legMode(legs, s, stops[i + 1])}
                         onMode={(m) => setMode(s, stops[i + 1], m)}
                         onInsert={() => setSheet({ mode: 'add', prev: s, next: stops[i + 1] })}
                       />
@@ -272,7 +284,8 @@ export default function RouteTab() {
         onClose={() => setSheet({ mode: 'closed' })}
         onAdd={async (draft, prev, next) => {
           const order = orderBetween(prev, next);
-          const id = await addStop(trip.id, { ...draft, order }, prev ?? null, next ?? null, modeOf(prev, next));
+          const id = newId();
+          await quick(addStop(trip.id, { ...draft, order }, prev ?? null, next ?? null, modeOf(prev, next), id), late);
           locateInBackground(id, draft.name);
           const list = [...stops, { ...draft, id, order } as Stop].sort((a, b) => a.order - b.order);
           await syncEnds(list);
@@ -281,7 +294,7 @@ export default function RouteTab() {
         onSave={async (stop, patch) => {
           if (Object.keys(patch).length === 0) return;
           const renamed = patch.name != null && patch.name !== stop.name;
-          await updateStop(trip.id, stop.id, renamed ? { ...patch, lat: null, lng: null } : patch, `updated ${patch.name ?? stop.name}`);
+          await quick(updateStop(trip.id, stop.id, renamed ? { ...patch, lat: null, lng: null } : patch, `updated ${patch.name ?? stop.name}`), late);
           if (renamed) {
             locateInBackground(stop.id, patch.name!);
             await syncEnds(stops.map((x) => (x.id === stop.id ? { ...x, name: patch.name! } : x)));
@@ -352,7 +365,7 @@ function SortableStop({ stop, index, count, startDate, onEdit, onDelete, onUp, o
 
         <button type="button" onClick={onEdit} className="min-w-0 flex-1 px-2 py-1 text-left">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate font-display text-base font-bold">{stop.name}</span>
+            <span className="max-w-full font-display text-base font-bold break-words">{stop.name}</span>
             {isFirst && <Badge tone="sea">Origin</Badge>}
             {isLast && <Badge tone="brand">Destination</Badge>}
             {day != null && day >= 1 && <Badge>Day {day}</Badge>}

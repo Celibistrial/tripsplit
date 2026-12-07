@@ -25,9 +25,10 @@ export function toMinor(input: string | number, currency = 'INR'): number | null
   if (!/^\d*(\.\d*)?$/.test(s) || s === '' || s === '.') return null;
   const [whole, frac = ''] = s.split('.');
   if (frac.length > d) {
-    // round half up on the extra digits
-    const n = Math.round(Number(s) * 10 ** d);
-    return Number.isFinite(n) ? n : null;
+    // round half up on the extra digits, using the digits themselves (no float error: 1.005 → 1.01)
+    const kept = Number(whole || '0') * 10 ** d + Number(frac.slice(0, d) || '0');
+    const n = kept + (Number(frac[d]) >= 5 ? 1 : 0);
+    return Number.isSafeInteger(n) ? n : null;
   }
   const n = Number(whole || '0') * 10 ** d + Number((frac + '0'.repeat(d)).slice(0, d) || '0');
   return Number.isSafeInteger(n) ? n : null;

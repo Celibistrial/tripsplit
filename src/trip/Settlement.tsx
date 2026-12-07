@@ -87,15 +87,16 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
           : null;
         return (
           <li key={`${t.from}-${t.to}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Avatar name={from?.name ?? '?'} color={from?.color ?? '#888'} size={30} />
-              <div className="min-w-0 text-sm">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="flex shrink-0 -space-x-2">
+                <Avatar name={from?.name ?? '?'} color={from?.color ?? '#888'} size={30} ring />
+                <Avatar name={to?.name ?? '?'} color={to?.color ?? '#888'} size={30} ring />
+              </span>
+              <div className="min-w-0 text-sm leading-snug">
                 <span className="font-semibold">{from?.name ?? 'Someone'}</span>
-                <span className="text-ink-3"> pays </span>
+                <ArrowRight className="mx-1 inline size-3.5 text-ink-3" aria-label="pays" />
                 <span className="font-semibold">{to?.name ?? 'Someone'}</span>
               </div>
-              <ArrowRight className="size-4 shrink-0 text-ink-3" />
-              <Avatar name={to?.name ?? '?'} color={to?.color ?? '#888'} size={30} />
             </div>
             <div className="flex items-center gap-2">
               <span className="num font-display text-lg font-bold">{money(t.amount)}</span>
@@ -104,11 +105,9 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
                   <Smartphone className="size-4" /> UPI
                 </a>
               )}
-              {!ctx.closed && (
-                <Button size="sm" variant="secondary" icon={<Check className="size-4" />} onClick={() => setConfirm(t)}>
-                  {compact ? 'Paid' : 'Mark paid'}
-                </Button>
-              )}
+              <Button size="sm" variant="secondary" icon={<Check className="size-4" />} onClick={() => setConfirm(t)}>
+                {compact ? 'Paid' : 'Mark paid'}
+              </Button>
             </div>
           </li>
         );
@@ -155,7 +154,7 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
 
       {ctx.closed && transfers.length > 0 && !compact && (
         <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-xs text-ink-3">
-          The trip is closed, so expenses are locked. Settle these outside the app (UPI / cash), then an admin can reopen the trip to record them.
+          The trip is closed, so expenses are locked. Pay each other (UPI or cash) and tap “Mark paid” as you go. Balances update for everyone.
         </p>
       )}
 

@@ -2,7 +2,7 @@ import { ArrowRight, Clock3, History, MapPin, Plus, Receipt, Route as RouteIcon,
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar, Badge, Button, Card, cx, EmptyState, SectionTitle } from '../components/ui';
-import { CATEGORY_META, fmtDate, fmtDateTime, MODE_META, timeAgo, tripDay } from '../lib/meta';
+import { CATEGORY_META, dayLabel, fmtDate, fmtDateTime, legMode, MODE_META, plural, timeAgo } from '../lib/meta';
 import { formatMoney } from '../lib/money';
 import { computeBalances } from '../lib/settle';
 import type { Expense } from '../lib/types';
@@ -21,13 +21,13 @@ export default function Overview() {
   return (
     <div className="rise space-y-5">
       {/* stat cards */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="p-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Card className="min-w-0 p-4">
           <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-ink-3 uppercase"><Wallet className="size-3.5" /> Group spend</p>
           <p className="num mt-1 font-display text-3xl font-extrabold">{formatMoney(total, cur)}</p>
-          {trip.budget ? <BudgetBar spent={total} budget={trip.budget} cur={cur} /> : <p className="mt-1 text-xs text-ink-3">{real.length} expenses · {formatMoney(members.length ? Math.round(total / members.length) : 0, cur)} avg / person</p>}
+          {trip.budget ? <BudgetBar spent={total} budget={trip.budget} cur={cur} /> : <p className="mt-1 text-xs text-ink-3">{plural(real.length, 'expense')} · {formatMoney(members.length ? Math.round(total / members.length) : 0, cur)} avg / person</p>}
         </Card>
-        <Card className={cx('p-4', mine && mine.net > 0 && 'border-good/30', mine && mine.net < 0 && 'border-bad/30')}>
+        <Card className={cx('min-w-0 p-4', mine && mine.net > 0 && 'border-good/30', mine && mine.net < 0 && 'border-bad/30')}>
           <p className="text-xs font-semibold tracking-wide text-ink-3 uppercase">Your balance</p>
           {mine ? (
             <>
@@ -42,20 +42,20 @@ export default function Overview() {
       </div>
 
       {/* route strip */}
-      <Card className="p-4">
+      <Card className="min-w-0 p-4">
         <SectionTitle action={<Link to={`/t/${trip.id}/route`} className="flex items-center gap-1 text-sm font-semibold text-brand">Edit route <ArrowRight className="size-4" /></Link>}>Route</SectionTitle>
         <div className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-1">
           {stops.map((s, i) => {
             const next = stops[i + 1];
-            const leg = next ? legs[`${s.id}__${next.id}`] : null;
-            const M = MODE_META[leg?.mode ?? 'car'];
+            const lm = next ? legMode(legs, s, next) : undefined;
+            const M = MODE_META[lm ?? 'car'];
             return (
               <div key={s.id} className="flex shrink-0 items-center gap-1">
                 <span className={cx('flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold', i === 0 || i === stops.length - 1 ? 'border-brand/30 bg-brand-soft text-brand' : 'border-line bg-surface-2')}>
                   <MapPin className="size-3.5" /> {s.name}
                 </span>
                 {next && (
-                  <span className={cx('flex items-center gap-0.5 px-1', !leg && 'opacity-40')} title={M.label}>
+                  <span className={cx('flex items-center gap-0.5 px-1', !lm && 'opacity-40')} title={M.label}>
                     <span className="h-px w-3 bg-line" /><M.Icon className="size-4" style={{ color: M.color }} /><span className="h-px w-3 bg-line" />
                   </span>
                 )}
@@ -65,10 +65,10 @@ export default function Overview() {
         </div>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">
           <LiveBalances />
-          <Card className="p-4">
+          <Card className="min-w-0 p-4">
             <SectionTitle action={<Link to={`/t/${trip.id}/expenses`} className="flex items-center gap-1 text-sm font-semibold text-brand">All <ArrowRight className="size-4" /></Link>}>Latest expenses</SectionTitle>
             {real.length === 0 ? (
               <EmptyState icon={<Receipt className="size-5" />} title="No expenses yet" body="Add the first one. It takes about five seconds."
@@ -82,7 +82,7 @@ export default function Overview() {
         </div>
         <div className="space-y-5 lg:col-span-2">
           <SettlementPanel compact />
-          <Card className="p-4">
+          <Card className="min-w-0 p-4">
             <SectionTitle><span className="flex items-center gap-2"><History className="size-4 text-ink-3" /> Activity</span></SectionTitle>
             {activity.length === 0 ? <p className="text-sm text-ink-3">Nothing yet.</p> : (
               <ol className="space-y-2.5">
@@ -124,7 +124,7 @@ function NextStopCard() {
   const next = stops.find((s) => s.arrival != null && s.arrival > now);
   const s = current ?? next ?? stops[0];
   return (
-    <Card className="p-4">
+    <Card className="min-w-0 p-4">
       <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-ink-3 uppercase"><RouteIcon className="size-3.5" /> {current ? 'You are in' : next ? 'Next stop' : 'Starting from'}</p>
       <p className="mt-1 truncate font-display text-3xl font-extrabold">{s?.name ?? '—'}</p>
       <p className="mt-1 flex items-center gap-1 text-xs text-ink-3">
@@ -153,7 +153,7 @@ function LiveBalances() {
   const sorted = [...members].sort((a, b) => (bal[b.id]?.net ?? 0) - (bal[a.id]?.net ?? 0));
 
   return (
-    <Card className="p-4">
+    <Card className="min-w-0 p-4">
       <SectionTitle action={<Badge tone={idx == null ? 'good' : 'sea'}>{idx == null ? '● Live' : `End of Day ${idx + 1}`}</Badge>}>Balances</SectionTitle>
       <ul className="space-y-2.5">
         {sorted.map((m) => {
@@ -211,7 +211,7 @@ export function ExpenseRow({ e }: { e: Expense }) {
             {e.originalCurrency && <Badge>{e.originalCurrency}</Badge>}
           </span>
           <span className="block truncate text-xs text-ink-3">
-            {isS ? 'Payment' : `${payer?.name ?? '?'} paid`} · Day {tripDay(e.date, ctx.trip.startDate)} · {isS ? `to ${ctx.memberById.get(e.participants[0])?.name}` : `${e.participants.length} ${e.participants.length === 1 ? 'person' : 'people'}${mineShare ? ' incl. you' : ''}`}
+            {isS ? 'Payment' : `${payer?.name ?? '?'} paid`} · {dayLabel(e.date, ctx.trip.startDate)} · {isS ? `to ${ctx.memberById.get(e.participants[0])?.name}` : `${plural(e.participants.length, 'person', 'people')}${mineShare ? ' incl. you' : ''}`}
           </span>
         </span>
         <span className="num shrink-0 text-right text-[15px] font-bold">{formatMoney(e.amount, cur)}</span>

@@ -1,10 +1,11 @@
 import { AlertTriangle, Plus, Receipt, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Badge, Button, Card, cx, EmptyState, Input, Select } from '../components/ui';
-import { CATEGORY_META, fmtDate, tripDay } from '../lib/meta';
+import { Badge, Button, Card, cx, EmptyState, errorMessage, Input, Select, useToast } from '../components/ui';
+import { CATEGORY_META, dayLabel, fmtDate, plural } from '../lib/meta';
 import { formatMoney } from '../lib/money';
 import { dayKey } from '../lib/settle';
-import { computeShares, eligibilityIssues } from '../lib/split';
+import { computeShares, eligibilityIssues, removeParticipant } from '../lib/split';
+import { applyMemberChange } from '../lib/db';
 import { CATEGORIES, type Expense } from '../lib/types';
 import { useTripCtx } from './context';
 import { ExpenseRow } from './Overview';
@@ -13,6 +14,7 @@ export default function ExpensesTab() {
   const ctx = useTripCtx();
   const { expenses, members, trip } = ctx;
   const cur = trip.currency;
+  const toast = useToast();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>('all');
   const [who, setWho] = useState<string>('all');
@@ -36,6 +38,22 @@ export default function ExpensesTab() {
     }
     return [...m.entries()];
   }, [filtered]);
+
+  const resolve = async (e: Expense, ids: string[], mode: 'remove' | 'keep') => {
+    let cur: Expense = e;
+    let patch: Partial<Expense> = {};
+    for (const id of ids) {
+      const r = mode === 'remove' ? removeParticipant(cur, id) : null;
+      const p = r ?? { overrides: [...new Set([...(cur.overrides ?? []), id])] };
+      cur = { ...cur, ...p };
+      patch = { ...patch, ...p };
+    }
+    const names = ids.map((i) => ctx.memberById.get(i)?.name).join(', ');
+    try {
+      await applyMemberChange(trip.id, null, [{ e, patch }], mode === 'remove' ? `${ctx.myName} removed ${names} from “${e.title}”` : `${ctx.myName} kept ${names} in “${e.title}” (admin override)`);
+      toast(mode === 'remove' ? `Re-split without ${names}` : 'Marked as admin override', 'good');
+    } catch (err) { toast(errorMessage(err), 'bad'); }
+  };
 
   const issues = useMemo(() => new Map(expenses.map((e) => [e.id, eligibilityIssues(e, members)])), [expenses, members]);
   const total = filtered.filter((e) => e.kind !== 'settlement').reduce((a, e) => a + e.amount, 0);
@@ -90,7 +108,7 @@ export default function ExpensesTab() {
           </button>
         ))}
         <p className="ml-auto text-sm text-ink-3">
-          {filtered.length} items · <b className="num text-ink">{formatMoney(total, cur)}</b>
+          {plural(filtered.length, 'item')} · <b className="num text-ink">{formatMoney(total, cur)}</b>
           {whoName && whoShare != null && <> · {whoName}'s share <b className="num text-ink">{formatMoney(whoShare, cur)}</b></>}
         </p>
       </div>
@@ -102,7 +120,7 @@ export default function ExpensesTab() {
         return (
           <Card key={day} className="p-2 sm:p-3">
             <div className="flex items-baseline justify-between px-2 pt-1 pb-2">
-              <p className="font-display font-bold">Day {tripDay(list[0].date, trip.startDate)} <span className="font-sans text-sm font-normal text-ink-3">· {fmtDate(list[0].date, { weekday: 'short', day: 'numeric', month: 'short' })}</span></p>
+              <p className="font-display font-bold">{dayLabel(list[0].date, trip.startDate)} <span className="font-sans text-sm font-normal text-ink-3">· {fmtDate(list[0].date, { weekday: 'short', day: 'numeric', month: 'short' })}</span></p>
               <p className="num text-sm font-semibold text-ink-2">{formatMoney(dayTotal, cur)}</p>
             </div>
             <ul>
@@ -112,10 +130,16 @@ export default function ExpensesTab() {
                   <div key={e.id}>
                     <ExpenseRow e={e} />
                     {iss.length > 0 && (
-                      <p className="mx-2 mb-1 flex items-center gap-1.5 rounded-lg bg-warn-soft px-2 py-1 text-xs text-warn">
-                        <AlertTriangle className="size-3.5" />
-                        Includes {iss.map((i) => `${ctx.memberById.get(i.memberId)?.name} (${i.reason === 'not-joined' ? 'had not joined yet' : 'had left'})`).join(', ')}. Ask an admin to review.
-                      </p>
+                      <div className="mx-2 mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-warn-soft px-2 py-1.5 text-xs text-warn">
+                        <AlertTriangle className="size-3.5 shrink-0" />
+                        <span className="min-w-0 flex-1">Includes {iss.map((i) => `${ctx.memberById.get(i.memberId)?.name} (${i.reason === 'not-joined' ? 'had not joined yet' : 'had left'})`).join(', ')}.{!ctx.isAdmin && ' An admin can fix this.'}</span>
+                        {ctx.isAdmin && !ctx.closed && (
+                          <span className="flex gap-1.5">
+                            <button className="rounded-md bg-surface px-2 py-0.5 font-semibold text-ink" onClick={() => resolve(e, iss.map((i) => i.memberId), 'remove')}>Remove</button>
+                            <button className="rounded-md px-2 py-0.5 font-semibold" onClick={() => resolve(e, iss.map((i) => i.memberId), 'keep')}>Keep</button>
+                          </span>
+                        )}
+                      </div>
                     )}
                     {(e.overrides?.length ?? 0) > 0 && (
                       <p className="mx-2 mb-1 text-[11px] text-ink-3"><Badge tone="warn">Admin override</Badge> {e.overrides!.map((o) => ctx.memberById.get(o)?.name).join(', ')} included despite not being on the trip that day</p>

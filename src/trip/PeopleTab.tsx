@@ -1,8 +1,10 @@
 import { CalendarClock, Crown, LogOut, Pencil, Settings, Share2, Smartphone, Trash2, UserPlus, UserRoundCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Avatar, Badge, Button, Card, ErrorBox, errorMessage, Field, IconButton, Input, SectionTitle, Sheet, useToast } from '../components/ui';
-import { addPlaceholderMember, removeMember, setRole, updateMember, updateTrip } from '../lib/db';
-import { fmtDateTime, fromDateInput, fromLocalInput, toDateInput, toLocalInput, tripDay } from '../lib/meta';
+import { addPlaceholderMember, applyMemberChange, removeMember, setRole, updateMember, updateTrip } from '../lib/db';
+import { eligibilityIssues, removeParticipant } from '../lib/split';
+import type { Expense } from '../lib/types';
+import { dayLabel, fmtDateTime, fromDateInput, fromLocalInput, toDateInput, toLocalInput, tripDay } from '../lib/meta';
 import { formatMoney, fromMinor, toMinor } from '../lib/money';
 import type { Member } from '../lib/types';
 import { useTripCtx } from './context';
@@ -54,8 +56,8 @@ export default function PeopleTab({ onInvite }: { onInvite: () => void }) {
                     {!m.uid && <Badge>Not on the app yet</Badge>}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-3">
-                    Joined {fmtDateTime(m.joinedAt)} (Day {tripDay(m.joinedAt, trip.startDate)})
-                    {m.leftAt != null && <> · {left ? 'left' : 'leaves'} {fmtDateTime(m.leftAt)} (Day {tripDay(m.leftAt, trip.startDate)})</>}
+                    Joined {fmtDateTime(m.joinedAt)} ({dayLabel(m.joinedAt, trip.startDate)})
+                    {m.leftAt != null && <> · {left ? 'left' : 'leaves'} {fmtDateTime(m.leftAt)} ({dayLabel(m.leftAt, trip.startDate)})</>}
                     {m.upi && <> · UPI {m.upi}</>}
                   </p>
                 </div>
@@ -82,14 +84,14 @@ export default function PeopleTab({ onInvite }: { onInvite: () => void }) {
         </ul>
       </Card>
 
-      {editing && <MemberSheet m={editing} onClose={() => setEditing(null)} usedInExpenses={expenses.some((e) => e.paidBy === editing.id || e.participants.includes(editing.id))} />}
+      {editing && <MemberSheet m={editing} onClose={() => setEditing(null)} expenses={expenses} usedInExpenses={expenses.some((e) => e.paidBy === editing.id || e.participants.includes(editing.id))} />}
       {adding && <AddPersonSheet onClose={() => setAdding(false)} />}
       {settings && <TripSettingsSheet onClose={() => setSettings(false)} />}
     </div>
   );
 }
 
-function MemberSheet({ m, onClose, usedInExpenses }: { m: Member; onClose: () => void; usedInExpenses: boolean }) {
+function MemberSheet({ m, onClose, usedInExpenses, expenses }: { m: Member; onClose: () => void; usedInExpenses: boolean; expenses: Expense[] }) {
   const ctx = useTripCtx();
   const { isAdmin, trip, me } = ctx;
   const toast = useToast();
@@ -101,6 +103,23 @@ function MemberSheet({ m, onClose, usedInExpenses }: { m: Member; onClose: () =>
   const [leftAt, setLeftAt] = useState(toLocalInput(m.leftAt ?? Date.now()));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  /** expenses that the new join/leave time would charge them for — admin decides what to do */
+  const [review, setReview] = useState<{ patch: Partial<Member>; affected: Expense[]; what: string } | null>(null);
+
+  const commit = async (patch: Partial<Member>, what: string, affected: Expense[], mode: 'remove' | 'keep' | null) => {
+    setBusy(true);
+    try {
+      const items = affected.map((e) => {
+        const removed = mode === 'remove' ? removeParticipant(e, m.id) : null;
+        // can't remove the only person in a split → keep them, recorded as an admin override
+        return { e, patch: removed ?? { overrides: [...new Set([...(e.overrides ?? []), m.id])] } };
+      });
+      const suffix = affected.length ? (mode === 'remove' ? ` and removed from ${affected.length} expense${affected.length > 1 ? 's' : ''}` : ` (kept in ${affected.length} expense${affected.length > 1 ? 's' : ''} by admin)`) : '';
+      await applyMemberChange(trip.id, { id: m.id, patch }, items, what + suffix);
+      toast(affected.length && mode === 'remove' ? `Saved · balances recalculated without ${m.name}` : 'Saved', 'good');
+      onClose();
+    } catch (e2) { setErr(errorMessage(e2)); } finally { setBusy(false); }
+  };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -120,14 +139,43 @@ function MemberSheet({ m, onClose, usedInExpenses }: { m: Member; onClose: () =>
       if (l !== m.leftAt) patch.leftAt = l;
     }
     if (Object.keys(patch).length === 0) return onClose();
+    const what = patch.leftAt !== undefined ? (patch.leftAt ? `${m.name} marked as leaving ${fmtDateTime(patch.leftAt)}` : `${m.name} is back on the trip`) : patch.joinedAt ? `${m.name}'s join time set to ${fmtDateTime(patch.joinedAt)}` : `${ctx.myName} updated ${m.name}'s details`;
+    const after = { ...m, ...patch };
+    const affected = patch.joinedAt !== undefined || patch.leftAt !== undefined
+      ? expenses.filter((x) => eligibilityIssues(x, [after]).length > 0)
+      : [];
+    if (affected.length) { setReview({ patch, affected, what }); return; }
+    if (patch.joinedAt !== undefined || patch.leftAt !== undefined) return commit(patch, what, [], null);
     setBusy(true);
     try {
-      const what = patch.leftAt !== undefined ? (patch.leftAt ? `${m.name} marked as leaving ${fmtDateTime(patch.leftAt)}` : `${m.name} is back on the trip`) : patch.joinedAt ? `${m.name}'s join time set to ${fmtDateTime(patch.joinedAt)}` : `${ctx.myName} updated ${m.name}'s details`;
       await updateMember(trip.id, m.id, patch, what);
       toast('Saved', 'good');
       onClose();
     } catch (e2) { setErr(errorMessage(e2)); } finally { setBusy(false); }
   };
+
+  if (review) {
+    const total = review.affected.reduce((a, x) => a + x.amount, 0);
+    return (
+      <Sheet open onClose={onClose} title={`${m.name}'s existing expenses`}>
+        <div className="space-y-4">
+          <p className="text-sm text-ink-2">
+            With the new {review.patch.leftAt !== undefined && review.patch.leftAt != null ? 'leave' : 'join'} time, {m.name} wasn't on the trip for{' '}
+            <b>{review.affected.length} expense{review.affected.length > 1 ? 's' : ''}</b> they're currently charged for ({formatMoney(total, trip.currency)} in total):
+          </p>
+          <ul className="max-h-48 divide-y divide-line overflow-y-auto rounded-xl border border-line text-sm">
+            {review.affected.map((x) => (
+              <li key={x.id} className="flex justify-between gap-3 px-3 py-2"><span className="truncate">{x.title} <span className="text-ink-3">· {dayLabel(x.date, trip.startDate)}</span></span><span className="num shrink-0 font-semibold">{formatMoney(x.amount, trip.currency)}</span></li>
+            ))}
+          </ul>
+          <Button className="w-full" loading={busy} onClick={() => commit(review.patch, review.what, review.affected, 'remove')}>Remove {m.name} from these (recommended)</Button>
+          <Button className="w-full" variant="secondary" disabled={busy} onClick={() => commit(review.patch, review.what, review.affected, 'keep')}>Keep {m.name} in them (admin override)</Button>
+          <p className="text-xs text-ink-3">Removing re-splits each expense among the others with the same ratios. Totals still add up exactly.</p>
+          {err && <ErrorBox>{err}</ErrorBox>}
+        </div>
+      </Sheet>
+    );
+  }
 
   const role = async () => {
     setBusy(true);

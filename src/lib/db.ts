@@ -1,5 +1,5 @@
 import {
-  arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, updateDoc, where, writeBatch,
+  arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, query, runTransaction, where, writeBatch,
   type WriteBatch,
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
@@ -32,6 +32,20 @@ function makeCode() {
   const buf = crypto.getRandomValues(new Uint32Array(6));
   for (const n of buf) s += alphabet[n % alphabet.length];
   return s;
+}
+
+/**
+ * Wait for a write to be confirmed by the server, but at most `ms`. Offline, Firestore has already
+ * applied the write locally and syncs it later, so the UI shouldn't hang waiting. Errors that
+ * arrive after the timeout go to `onLateError`.
+ */
+export function quick<T>(p: Promise<T>, onLateError: (e: unknown) => void, ms = 1500): Promise<void> {
+  let timedOut = false;
+  p.catch((e) => { if (timedOut) onLateError(e); });
+  return Promise.race([
+    p.then(() => undefined),
+    new Promise<void>((r) => setTimeout(() => { timedOut = true; r(); }, ms)),
+  ]);
 }
 
 export function logActivity(b: WriteBatch, tripId: string, text: string, icon = 'dot') {
@@ -169,17 +183,37 @@ export async function setRole(tripId: string, m: Member, role: 'admin' | 'member
   await b.commit();
 }
 
+/**
+ * One atomic batch: optionally update a member (e.g. new leave time) and re-split the expenses that
+ * affects. Each expense edit bumps `version`, so it conflicts cleanly with anyone editing it at once.
+ */
+export async function applyMemberChange(
+  tripId: string,
+  member: { id: string; patch: Partial<Member> } | null,
+  expenses: { e: Expense; patch: Partial<Expense> }[],
+  activity: string,
+) {
+  const b = writeBatch(db);
+  if (member) b.update(sub(tripId, 'members', member.id), clean(member.patch));
+  for (const { e, patch } of expenses) {
+    b.update(sub(tripId, 'expenses', e.id), clean({ ...patch, version: (e.version ?? 1) + 1, updatedAt: Date.now() }));
+  }
+  logActivity(b, tripId, activity, 'user');
+  await b.commit();
+}
+
 export async function removeMember(tripId: string, m: Member) {
   const b = writeBatch(db);
   b.delete(sub(tripId, 'members', m.id));
+  // revoke their access too, otherwise they could still read the trip and couldn't rejoin
+  if (m.uid) b.update(tripRef(tripId), { memberUids: arrayRemove(m.uid), adminUids: arrayRemove(m.uid) });
   logActivity(b, tripId, `${m.name} was removed`, 'user');
   await b.commit();
 }
 
 /* ---------------- route ---------------- */
 
-export async function addStop(tripId: string, s: Omit<Stop, 'id'>, prev?: Stop | null, next?: Stop | null, inheritMode?: TravelMode) {
-  const id = newId();
+export async function addStop(tripId: string, s: Omit<Stop, 'id'>, prev?: Stop | null, next?: Stop | null, inheritMode?: TravelMode, id = newId()) {
   const now = Date.now();
   const b = writeBatch(db);
   b.set(sub(tripId, 'stops', id), clean({ ...s, updatedAt: now }));
@@ -209,9 +243,10 @@ export async function deleteStop(tripId: string, s: Stop, prev?: Stop | null, ne
 }
 
 /** Reordering writes a single fractional `order` value, so concurrent reorders never corrupt the list. */
-export async function moveStop(tripId: string, s: Stop, newOrder: number) {
+export async function moveStop(tripId: string, s: Stop, newOrder: number, newLegs: { from: Stop; to: Stop; mode: TravelMode }[] = []) {
   const b = writeBatch(db);
   b.update(sub(tripId, 'stops', s.id), { order: newOrder, updatedAt: Date.now() });
+  for (const l of newLegs) b.set(sub(tripId, 'legs', `${l.from.id}__${l.to.id}`), { from: l.from.id, to: l.to.id, mode: l.mode, updatedAt: Date.now() });
   logActivity(b, tripId, `moved ${s.name} in the route`, 'route');
   await b.commit();
 }
@@ -257,8 +292,3 @@ export async function deleteExpense(tripId: string, e: Expense, actorName: strin
   await b.commit();
 }
 
-export async function deleteTripDoc(tripId: string) {
-  await deleteDoc(tripRef(tripId));
-}
-
-export { updateDoc };

@@ -28,7 +28,7 @@ export default function ReportTab() {
   const [confirmClose, setConfirmClose] = useState(false);
   const [busy, setBusy] = useState(false);
   const cur = trip.currency;
-  const money = (m: number) => formatMoney(m, cur);
+  const money = (m: number, sign = false) => formatMoney(m, cur, { sign });
   const compact = (m: number) => formatMoney(Math.round(m), cur, { compact: true });
 
   const a = useMemo(() => analyse(members.map((m) => m.id), expenses), [members, expenses]);
@@ -84,7 +84,9 @@ export default function ReportTab() {
 
   const downloadCsv = () => {
     const esc = (v: unknown) => {
-      const s = String(v ?? '');
+      let s = String(v ?? '');
+      // stop spreadsheet formula injection from expense titles like "=HYPERLINK(...)"
+      if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const header = ['Date', 'Title', 'Type', 'Category', `Amount (${cur})`, 'Original amount', 'Paid by', 'Split', ...members.map((m) => `${m.name} share (${cur})`)];
@@ -177,13 +179,13 @@ export default function ReportTab() {
           <Card className="p-4 sm:p-5">
             <SectionTitle>Who paid vs. who consumed</SectionTitle>
             <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-              <table className="w-full min-w-[520px] text-sm">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-3">
-                    <th className="py-2 font-semibold">Person</th>
+                    <th className="py-2 pr-2 font-semibold">Person</th>
                     <th className="py-2 text-right font-semibold">Paid</th>
                     <th className="py-2 text-right font-semibold">Consumed</th>
-                    <th className="py-2 text-right font-semibold">Settled</th>
+                    <th className="hidden py-2 text-right font-semibold sm:table-cell">Settled</th>
                     <th className="py-2 text-right font-semibold">Net</th>
                   </tr>
                 </thead>
@@ -193,19 +195,19 @@ export default function ReportTab() {
                     return (
                       <tr key={p.id} className="border-b border-line/60 last:border-0">
                         <td className="py-2.5">
-                          <div className="flex items-center gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
                             <Avatar name={p.name} color={p.color} size={26} dim={m?.leftAt != null} />
-                            <span className="font-semibold">{p.name}</span>
-                            {m?.leftAt != null && <Badge>left</Badge>}
+                            <span className="truncate font-semibold">{p.name}</span>
+                            {m?.leftAt != null && <Badge className="hidden sm:inline-flex">left</Badge>}
                           </div>
                         </td>
                         <td className="py-2.5 text-right">{money(p.paid)}</td>
                         <td className="py-2.5 text-right">{money(p.consumed)}</td>
-                        <td className="py-2.5 text-right text-xs text-ink-3">
+                        <td className="hidden py-2.5 text-right text-xs text-ink-3 sm:table-cell">
                           {p.sent || p.received ? <>{p.sent ? `sent ${money(p.sent)}` : ''}{p.sent && p.received ? ' · ' : ''}{p.received ? `got ${money(p.received)}` : ''}</> : '—'}
                         </td>
                         <td className={cx('py-2.5 text-right font-bold', p.net > 0 ? 'text-good' : p.net < 0 ? 'text-bad' : 'text-ink-3')}>
-                          {p.net === 0 ? 'settled' : <>{p.net > 0 ? 'gets ' : 'owes '}{money(Math.abs(p.net))}</>}
+                          {p.net === 0 ? 'settled' : <><span className="hidden sm:inline">{p.net > 0 ? 'gets ' : 'owes '}</span>{money(p.net, true)}</>}
                         </td>
                       </tr>
                     );
@@ -216,7 +218,7 @@ export default function ReportTab() {
                     <td className="pt-2 font-semibold">Total</td>
                     <td className="num pt-2 text-right font-semibold">{money(personData.reduce((s, p) => s + p.paid, 0))}</td>
                     <td className="num pt-2 text-right font-semibold">{money(personData.reduce((s, p) => s + p.consumed, 0))}</td>
-                    <td />
+                    <td className="hidden sm:table-cell" />
                     <td className="pt-2 text-right">sums to {money(personData.reduce((s, p) => s + p.net, 0))}</td>
                   </tr>
                 </tfoot>
@@ -224,7 +226,7 @@ export default function ReportTab() {
             </div>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* category donut */}
             <Card className="p-4 sm:p-5">
               <SectionTitle>Spending by category</SectionTitle>
@@ -274,7 +276,6 @@ export default function ReportTab() {
                     <XAxis dataKey="name" tick={axis} tickLine={false} axisLine={{ stroke: colors.line }} interval={0} />
                     <YAxis tick={axis} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => compact(v)} />
                     <Tooltip cursor={{ fill: colors.surface2, opacity: 0.6 }} content={(p) => <Tip {...(p as TipProps)} />} />
-                    <Legend wrapperStyle={{ fontSize: 12, color: colors.ink2 }} />
                     <Bar dataKey="paid" name="Paid" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                       {personData.map((p) => <Cell key={p.id} fill={p.color} />)}
                     </Bar>
@@ -282,7 +283,10 @@ export default function ReportTab() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <p className="mt-2 text-xs text-ink-3">Coloured bars show what each person paid out; grey bars show their share of what was spent.</p>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
+                <span className="flex items-center gap-1.5"><span className="flex -space-x-1">{personData.slice(0, 3).map((p) => <span key={p.id} className="size-2.5 rounded-sm" style={{ background: p.color }} />)}</span>Paid (each person's colour)</span>
+                <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ink-3/45" />Consumed (their share)</span>
+              </div>
             </Card>
           </div>
 

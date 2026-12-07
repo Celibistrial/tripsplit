@@ -17,7 +17,7 @@ export async function getRate(from: string, to: string): Promise<number | null> 
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 5000);
   try {
-    const r = await fetch(`https://api.frankfurter.app/latest?from=${from}&to=${to}`, { signal: ctl.signal });
+    const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=${from}&symbols=${to}`, { signal: ctl.signal });
     if (!r.ok) return null;
     const j = await r.json();
     const rate = j?.rates?.[to];

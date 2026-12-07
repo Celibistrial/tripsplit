@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import { useEffect, useMemo } from 'react';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
-import { MODE_META } from '../lib/meta';
+import { MODE_META, legMode } from '../lib/meta';
 import type { Leg, Stop, TravelMode } from '../lib/types';
 
 interface Props {
@@ -47,7 +47,7 @@ export default function RouteMap({ stops, legs, className }: Props) {
     for (let i = 0; i < stops.length - 1; i++) {
       const a = stops[i], b = stops[i + 1];
       if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) continue;
-      out.push({ key: `${a.id}__${b.id}`, from: a as Located, to: b as Located, mode: legs[`${a.id}__${b.id}`]?.mode ?? 'car' });
+      out.push({ key: `${a.id}__${b.id}`, from: a as Located, to: b as Located, mode: legMode(legs, a, b) ?? 'car' });
     }
     return out;
   }, [stops, legs]);

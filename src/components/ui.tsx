@@ -180,7 +180,7 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    setTimeout(() => panel.current?.querySelector<HTMLElement>('input,select,textarea')?.focus(), 50);
+    setTimeout(() => (panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current?.querySelector<HTMLElement>('input,select,textarea'))?.focus(), 50);
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
   }, [open, onClose]);
   if (!open) return null;
@@ -232,6 +232,6 @@ export const useToast = () => useContext(ToastCtx);
 export function errorMessage(e: unknown): string {
   const code = (e as { code?: string })?.code;
   if (code === 'permission-denied') return 'You do not have permission to do that (only trip admins can, or the trip is closed).';
-  if (code === 'unavailable') return 'You seem to be offline. Your change will sync when you reconnect.';
+  if (code === 'unavailable') return 'You seem to be offline. Please try again when you\'re back online.';
   return e instanceof Error ? e.message : String(e);
 }

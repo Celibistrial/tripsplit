@@ -1,9 +1,9 @@
 import { AlertTriangle, ArrowRight, Check, Lock, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Avatar, Badge, Button, cx, ErrorBox, errorMessage, Field, Input, Segmented, Select, Sheet, Textarea, useToast } from '../components/ui';
-import { addExpense, ConflictError, deleteExpense, newId, updateExpense } from '../lib/db';
+import { addExpense, ConflictError, deleteExpense, newId, quick, updateExpense } from '../lib/db';
 import { convertMinor, getRate } from '../lib/fx';
-import { CATEGORY_META, fmtDate, fmtDateTime, fromLocalInput, toLocalInput, tripDay } from '../lib/meta';
+import { CATEGORY_META, dayLabel, fmtDate, fmtDateTime, fromLocalInput, toLocalInput } from '../lib/meta';
 import { CURRENCIES, decimalsOf, formatMoney, fromMinor, toMinor } from '../lib/money';
 import { computeShares, isActiveAt } from '../lib/split';
 import { CATEGORIES, type Category, type Expense, type Member, type SplitType } from '../lib/types';
@@ -33,6 +33,8 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
   const toast = useToast();
   const cur = trip.currency;
   const isSettlement = (expense?.kind ?? preset?.kind) === 'settlement';
+  // a closed trip locks expenses, but new payments can still be recorded to settle up
+  const locked = ctx.closed && (!isSettlement || !!expense);
   const [id] = useState(() => expense?.id ?? newId());
   const [base, setBase] = useState<Expense | null>(expense);
 
@@ -41,7 +43,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
     amount: e ? String(fromMinor(e.originalAmount ?? e.amount, e.originalCurrency ?? cur)) : preset?.amount ? String(fromMinor(preset.amount, cur)) : '',
     currency: e?.originalCurrency ?? cur,
     rate: e?.fxRate ? String(e.fxRate) : '',
-    category: (e?.category ?? 'food') as Category,
+    category: (e?.category ?? GUESS.find(([re]) => re.test(preset?.title ?? ''))?.[1] ?? 'food') as Category,
     categoryTouched: !!e,
     date: toLocalInput(e?.date ?? Date.now()),
     /** exact timestamp, kept until the user edits the date field */
@@ -154,6 +156,10 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
     try {
       const money = formatMoney(amount, cur);
       if (base) {
+        if (!navigator.onLine) {
+          setErr('Editing a saved expense needs a connection, so nobody else\'s changes get overwritten. Your edit is still here. Save again once you\'re back online.');
+          return;
+        }
         await updateExpense(trip.id, base.id, base.version ?? 1, data, `${ctx.myName} edited “${data.title}” (${money})`);
         toast('Expense updated', 'good');
       } else {
@@ -176,7 +182,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
     if (!base || !confirm(`Delete “${base.title}”? This affects everyone's balances.`)) return;
     setBusy(true);
     try {
-      await deleteExpense(trip.id, base, ctx.myName);
+      await quick(deleteExpense(trip.id, base, ctx.myName), (e2) => toast(errorMessage(e2), 'bad'));
       toast('Expense deleted');
       onClose();
     } catch (e2) {
@@ -205,9 +211,9 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
       title={isSettlement ? 'Record a payment' : base ? 'Edit expense' : 'Add expense'}
       footer={
         <div className="flex items-center gap-2">
-          {base && !ctx.closed && <Button type="button" variant="danger" icon={<Trash2 className="size-4" />} onClick={remove} disabled={busy} aria-label="Delete expense"><span className="hidden sm:inline">Delete</span></Button>}
-          <Button form="expense-form" type="submit" className="flex-1" loading={busy} disabled={ctx.closed} icon={ctx.closed ? <Lock className="size-4" /> : <Check className="size-4" />}>
-            {ctx.closed ? 'Trip is closed' : amount && result?.ok ? `${base ? 'Save' : isSettlement ? 'Record' : 'Add'} · ${formatMoney(amount, cur)}${isSettlement ? '' : ` ÷ ${participants.length}`}` : base ? 'Save changes' : 'Add expense'}
+          {base && !locked && <Button type="button" variant="danger" icon={<Trash2 className="size-4" />} onClick={remove} disabled={busy} aria-label="Delete expense"><span className="hidden sm:inline">Delete</span></Button>}
+          <Button form="expense-form" type="submit" className="flex-1" loading={busy} disabled={locked} icon={locked ? <Lock className="size-4" /> : <Check className="size-4" />}>
+            {locked ? 'Trip is closed' : amount && result?.ok ? `${base ? 'Save' : isSettlement ? 'Record' : 'Add'} · ${formatMoney(amount, cur)}${isSettlement ? '' : ` ÷ ${participants.length}`}` : base ? 'Save changes' : 'Add expense'}
           </Button>
         </div>
       }>
@@ -230,7 +236,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
             {Object.keys(CURRENCIES).map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
           <Input
-            aria-label="Amount" inputMode="decimal" placeholder="0" autoFocus={!base}
+            aria-label="Amount" inputMode="decimal" placeholder="0" data-autofocus={!base ? '' : undefined}
             value={f.amount} onChange={(e) => patch({ amount: e.target.value })}
             className="num h-14 min-w-0 flex-1 font-display text-3xl font-bold"
           />
@@ -265,7 +271,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
           </>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={isSettlement ? 'Who paid' : 'Paid by'}>
             <Select value={f.paidBy} onChange={(e) => patch({ paidBy: e.target.value })}>
               {members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === me?.id ? ' (you)' : ''}</option>)}
@@ -279,7 +285,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
               </Select>
             </Field>
           ) : (
-            <Field label="When" hint={`Day ${tripDay(dateMs, trip.startDate)} of the trip`}>
+            <Field label="When" hint={dayLabel(dateMs, trip.startDate) === 'Before the trip' ? 'Before the trip starts (pre-booking)' : `${dayLabel(dateMs, trip.startDate)} of the trip`}>
               <Input type="datetime-local" value={f.date} onChange={(e) => patch({ date: e.target.value, exactDate: null })} required />
             </Field>
           )}
@@ -289,7 +295,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[13px] font-semibold text-ink-2">Split between</p>
-              <Segmented size="sm" value={f.splitType} onChange={(v) => patch({ splitType: v })} className="min-w-[260px]"
+              <Segmented size="sm" value={f.splitType} onChange={(v) => patch({ splitType: v, vals: {} })} className="min-w-[260px]"
                 options={[{ value: 'equal', label: 'Equal' }, { value: 'exact', label: 'Exact' }, { value: 'shares', label: 'Shares' }, { value: 'percent', label: '%' }]} />
             </div>
             <div className="mb-2 flex gap-2 text-xs">
@@ -301,7 +307,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
               {memberRows.map((m) => {
                 const on = f.participants.has(m.id);
                 const inactive = !activeAt(m);
-                const why = m.joinedAt > dateMs ? `Joined ${fmtDate(m.joinedAt)} (Day ${tripDay(m.joinedAt, trip.startDate)})` : m.leftAt != null && m.leftAt <= dateMs ? `Left ${fmtDateTime(m.leftAt)}` : '';
+                const why = m.joinedAt > dateMs ? `Joined ${fmtDate(m.joinedAt)} (${dayLabel(m.joinedAt, trip.startDate)})` : m.leftAt != null && m.leftAt <= dateMs ? `Left ${fmtDateTime(m.leftAt)}` : '';
                 return (
                   <li key={m.id} className={cx('flex items-center gap-3 px-3 py-2', inactive && !on && 'bg-surface-2/60')}>
                     <button type="button" onClick={() => toggle(m)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-pressed={on}>
@@ -311,6 +317,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
                       <Avatar name={m.name} color={m.color} size={28} dim={inactive && !on} />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold">{m.name}{m.id === me?.id && <span className="font-normal text-ink-3"> (you)</span>}</span>
+                        {on && f.splitType !== 'equal' && shares[m.id] != null && <span className="num block text-[11px] text-ink-3 sm:hidden">{formatMoney(shares[m.id], cur)}</span>}
                         {inactive && <span className="flex items-center gap-1 text-[11px] text-ink-3">{why}{on && <Badge tone="warn" className="ml-1"><ShieldCheck className="size-3" />admin override</Badge>}{!on && isAdmin && ' · tap to include anyway'}</span>}
                       </span>
                     </button>
@@ -325,7 +332,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
                       />
                     )}
                     {on && (
-                      <span className="num w-20 shrink-0 text-right text-sm font-semibold">
+                      <span className={cx('num w-20 shrink-0 text-right text-sm font-semibold', f.splitType !== 'equal' && 'hidden sm:block')}>
                         {shares[m.id] != null ? formatMoney(shares[m.id], cur) : '—'}
                       </span>
                     )}

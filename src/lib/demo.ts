@@ -29,7 +29,7 @@ export async function createDemoTrip(myName: string): Promise<string> {
   const members: Record<string, Omit<Member, 'id'>> = {
     [ids.me]: { name: myName || 'Aman', uid: me, role: 'admin', joinedAt: S, leftAt: null, color: PALETTE[0], createdAt: now },
     [ids.riya]: { name: 'Riya', uid: null, role: 'member', joinedAt: S, leftAt: null, color: PALETTE[1], createdAt: now + 1 },
-    [ids.karan]: { name: 'Karan', uid: null, role: 'member', joinedAt: S, leftAt: at(5, 8), color: PALETTE[2], createdAt: now + 2 },
+    [ids.karan]: { name: 'Karan', uid: null, role: 'member', joinedAt: S, leftAt: at(5, 6, 30), color: PALETTE[2], createdAt: now + 2 },
     [ids.neha]: { name: 'Neha', uid: null, role: 'member', joinedAt: at(4, 10), leftAt: null, color: PALETTE[3], createdAt: now + 3 },
   };
 
@@ -75,14 +75,15 @@ export async function createDemoTrip(myName: string): Promise<string> {
     { ...base, title: 'Bus Pushkar → Udaipur', amount: 180000, category: 'transport', date: at(5, 7), paidBy: ids.me, splitType: 'equal', participants: after, notes: 'Karan left in the morning, not charged' },
     { ...base, title: 'Lake Pichola boat ride', amount: 160000, category: 'activities', date: at(5, 16), paidBy: ids.neha, splitType: 'equal', participants: after },
   ].filter((e) => e.date <= now + 3600000) as E[];
-  for (const e of expenses) put('expenses', newId(), e);
+  // fixed ids → rounding (who absorbs the extra paisa) is identical in every demo
+  expenses.forEach((e, i) => put('expenses', `demo-expense-${i + 1}`, e));
 
   const acts: [number, string][] = [
     [S - 86400000 * 3, `${members[ids.me].name} created the trip`],
     [S - 86400000 * 3 + 60000, 'Riya and Karan joined via invite link'],
     [at(3, 8), 'added stop Ajmer between Jaipur and Pushkar'],
     [at(4, 10), 'Neha joined the trip (Day 4)'],
-    [at(5, 8), 'Karan left the trip (Day 5)'],
+    [at(5, 6, 30), 'Karan left the trip (Day 5)'],
   ];
   for (const [t, text] of acts) put('activity', newId(), { at: t, actor: me, text, icon: 'dot' } satisfies Omit<Activity, 'id'>);
   await b.commit();

@@ -29,6 +29,9 @@ export default function Home() {
     setDemoBusy(true);
     try {
       await ensureSignedIn();
+      // reopen your existing demo instead of piling up copies
+      const existing = (trips ?? []).find((t) => t.isDemo && t.createdBy === user?.uid && t.status === 'open');
+      if (existing) { navigate(`/t/${existing.id}`); return; }
       const id = await createDemoTrip(name || 'Aman');
       if (!name) await setName('Aman');
       navigate(`/t/${id}`);
@@ -92,7 +95,7 @@ export default function Home() {
           <h2 className="mb-3 font-display text-xl font-bold">Your trips</h2>
           {loadError && <ErrorBox>{loadError}</ErrorBox>}
           {trips === null ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><div className="skeleton h-28" /><div className="skeleton h-28" /></div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"><div className="skeleton h-28" /><div className="skeleton h-28" /></div>
           ) : trips.length === 0 ? (
             <Card className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center">
               <div className="flex size-11 items-center justify-center rounded-xl bg-sea-soft text-sea"><MapPinned className="size-5" /></div>
@@ -103,7 +106,7 @@ export default function Home() {
               <Button variant="secondary" onClick={startDemo} loading={demoBusy}>Open demo</Button>
             </Card>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {trips.map((t) => (
                 <Link key={t.id} to={`/t/${t.id}`} className="group">
                   <Card className="h-full p-4 transition group-hover:-translate-y-0.5 group-hover:border-brand/40">

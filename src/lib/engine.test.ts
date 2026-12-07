@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apportion, computeShares, defaultParticipants, eligibilityIssues, isActiveAt } from './split';
+import { apportion, computeShares, defaultParticipants, eligibilityIssues, isActiveAt, removeParticipant } from './split';
 import { analyse, computeBalances, settle } from './settle';
 import { toMinor, formatMoney } from './money';
 import type { Expense, Member } from './types';
@@ -173,5 +173,42 @@ describe('PS sample scenario: Rajasthan trip', () => {
     const after = { ...nets(a.balances) };
     for (const t of a.transfers) { after[t.from] += t.amount; after[t.to] -= t.amount; }
     expect(Object.values(after).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe('review fixes', () => {
+  it('toMinor rounds half up without float error', () => {
+    expect(toMinor('1.005')).toBe(101);
+    expect(toMinor('2.675')).toBe(268);
+    expect(toMinor('0.004')).toBe(0);
+    expect(toMinor('7.5', 'JPY')).toBe(8);
+  });
+  it('rejects non-finite and vanishing weights', () => {
+    expect(computeShares({ amount: 1000, splitType: 'shares', participants: ['a', 'b'], splitValues: { a: Infinity, b: 1 } }).ok).toBe(false);
+    expect(computeShares({ amount: 1000, splitType: 'shares', participants: ['a', 'b'], splitValues: { a: NaN, b: 1 } }).ok).toBe(false);
+    expect(computeShares({ amount: 1000, splitType: 'shares', participants: ['a'], splitValues: { a: 1e-9 } }).ok).toBe(false);
+    expect(computeShares({ amount: 1000, splitType: 'percent', participants: ['a', 'b'], splitValues: { a: Infinity, b: 0 } }).ok).toBe(false);
+  });
+  it('settlement payments never raise eligibility issues', () => {
+    const members = [mem('a'), mem('b', D(5))];
+    expect(eligibilityIssues({ kind: 'settlement', participants: ['b'], date: D(2), overrides: [] }, members)).toEqual([]);
+  });
+  it('removeParticipant keeps ratios and exact totals', () => {
+    const eq = exp({ amount: 1000, paidBy: 'a', participants: ['a', 'b', 'c'] });
+    expect(removeParticipant(eq, 'c')).toMatchObject({ participants: ['a', 'b'], splitType: 'equal' });
+    const ex = exp({ amount: 1000, paidBy: 'a', participants: ['a', 'b', 'c'], splitType: 'exact', splitValues: { a: 500, b: 300, c: 200 } });
+    const r = removeParticipant(ex, 'c')!;
+    expect(r.splitType).toBe('shares');
+    const s = computeShares({ ...ex, ...r });
+    expect(s.ok && s.shares).toEqual({ a: 625, b: 375 });
+    const pc = exp({ amount: 999, paidBy: 'a', participants: ['a', 'b', 'c'], splitType: 'percent', splitValues: { a: 50, b: 25, c: 25 } });
+    const s2 = computeShares({ ...pc, ...removeParticipant(pc, 'b')! });
+    expect(s2.ok && sumVals(s2.shares)).toBe(999);
+    expect(removeParticipant(exp({ amount: 1, paidBy: 'a', participants: ['a'] }), 'a')).toBeNull();
+  });
+  it('join at 14:05:30 is included in an expense logged at 14:05', () => {
+    const m = mem('n', Date.UTC(2026, 11, 4, 14, 5, 30));
+    expect(isActiveAt(m, Date.UTC(2026, 11, 4, 14, 5))).toBe(true);
+    expect(isActiveAt(m, Date.UTC(2026, 11, 4, 14, 4))).toBe(false);
   });
 });

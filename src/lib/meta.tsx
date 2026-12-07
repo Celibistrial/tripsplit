@@ -60,6 +60,14 @@ export function tripDay(t: number, start: number): number {
   return Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
 }
 
+/** "Day 3", or "Before the trip" for pre-bookings dated before day 1 */
+export function dayLabel(t: number, start: number): string {
+  const d = tripDay(t, start);
+  return d < 1 ? 'Before the trip' : `Day ${d}`;
+}
+
+export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
 export function timeAgo(t: number): string {
   const s = Math.round((Date.now() - t) / 1000);
   if (s < 45) return 'just now';
@@ -74,4 +82,10 @@ export function fmtDuration(hours: number): string {
   const m = Math.round((hours - h) * 60);
   if (h >= 48) return `${Math.round(hours / 24)} days`;
   return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+/** Mode of the journey a→b: falls back to b→a, ignores unknown values so bad data can never crash the UI. */
+export function legMode(legs: Record<string, { mode?: string } | undefined>, a: { id: string }, b: { id: string }): TravelMode | undefined {
+  const m = (legs[`${a.id}__${b.id}`] ?? legs[`${b.id}__${a.id}`])?.mode;
+  return m && m in MODE_META ? (m as TravelMode) : undefined;
 }
