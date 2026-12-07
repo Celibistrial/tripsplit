@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowRight, Check, Lock, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Avatar, Badge, Button, cx, ErrorBox, errorMessage, Field, Input, Segmented, Select, Sheet, Textarea, useToast } from '../components/ui';
 import { addExpense, ConflictError, deleteExpense, newId, updateExpense } from '../lib/db';
 import { convertMinor, getRate } from '../lib/fx';
@@ -21,16 +21,10 @@ type Vals = Record<string, string>;
 
 interface Props { open: boolean; expense: Expense | null; preset?: ExpensePreset; onClose: () => void }
 
+/** The parent passes a fresh `key` each time it opens the sheet, so the form state starts clean. */
 export default function ExpenseForm(props: Props) {
-  // remount the form body each time the sheet opens so state starts fresh
-  const [key, setKey] = useState(0);
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (props.open && !wasOpen.current) setKey((k) => k + 1);
-    wasOpen.current = props.open;
-  }, [props.open]);
   if (!props.open) return null;
-  return <ExpenseFormBody key={key} {...props} />;
+  return <ExpenseFormBody {...props} />;
 }
 
 function ExpenseFormBody({ open, expense, preset, onClose }: Props) {

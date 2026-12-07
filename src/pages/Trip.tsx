@@ -41,7 +41,7 @@ export default function TripPage() {
   const data = useTrip(tripId);
   const navigate = useNavigate();
   const online = useOnline();
-  const [editing, setEditing] = useState<{ open: boolean; expense: Expense | null; preset?: ExpensePreset }>({ open: false, expense: null });
+  const [editing, setEditing] = useState<{ open: boolean; expense: Expense | null; preset?: ExpensePreset; n: number }>({ open: false, expense: null, n: 0 });
   const [invite, setInvite] = useState(false);
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function TripPage() {
     memberById,
     myName: data.me?.name ?? name ?? 'Someone',
     closed: trip.status === 'closed',
-    openExpense: (e, preset) => setEditing({ open: true, expense: e ?? null, preset }),
+    openExpense: (e, preset) => setEditing((s) => ({ open: true, expense: e ?? null, preset, n: s.n + 1 })),
   };
 
   return (
@@ -157,10 +157,11 @@ export default function TripPage() {
       </div>
 
       <ExpenseForm
+        key={editing.n}
         open={editing.open}
         expense={editing.expense}
         preset={editing.preset}
-        onClose={() => setEditing({ open: false, expense: null })}
+        onClose={() => setEditing((s) => ({ ...s, open: false }))}
       />
       <InviteSheet open={invite} onClose={() => setInvite(false)} />
     </TripContext.Provider>

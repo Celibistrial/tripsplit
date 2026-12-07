@@ -1,9 +1,11 @@
-import { clsx } from 'clsx';
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
 import { Loader2, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 
-export const cx = clsx;
+/** clsx + tailwind-merge: later classes override conflicting earlier ones (e.g. w-full → w-24) */
+export const cx = (...a: ClassValue[]) => twMerge(clsx(a));
 
 /* ---------- Button ---------- */
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'sea';
