@@ -1,18 +1,21 @@
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { IconButton } from './ui';
+import { cx, IconButton } from './ui';
 
+/** The mark is a ticket stub; the wordmark is split by its perforation. */
 export function Logo({ small }: { small?: boolean }) {
   return (
-    <Link to="/" className="flex items-center gap-2 font-display font-extrabold tracking-tight">
-      <svg viewBox="0 0 64 64" className={small ? 'size-7' : 'size-8'} aria-hidden>
-        <rect width="64" height="64" rx="16" fill="var(--brand)" />
-        <path d="M16 44c6-14 14-22 32-26" stroke="#fff" strokeWidth="5" strokeLinecap="round" fill="none" strokeDasharray="2 8" />
-        <circle cx="16" cy="44" r="6" fill="#fff" />
-        <circle cx="48" cy="18" r="6" fill="#fff" />
+    <Link to="/" className="flex items-center gap-2 rounded-md" aria-label="TripSplit home">
+      <svg viewBox="0 0 40 28" className={small ? 'h-[22px] w-auto' : 'h-[26px] w-auto'} aria-hidden>
+        <path d="M0 4a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v5.5a4.5 4.5 0 0 0 0 9V24a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4v-5.5a4.5 4.5 0 0 0 0-9z" fill="var(--brand)" />
+        <path d="M0 4a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v5.5a4.5 4.5 0 0 0 0 9V24a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4v-5.5a4.5 4.5 0 0 0 0-9z" fill="none" stroke="#17181c" strokeOpacity="0.18" />
+        <path d="M25.5 5v18" stroke="#17181c" strokeWidth="2" strokeLinecap="round" strokeDasharray="0.5 4.5" />
+        <circle cx="14" cy="14" r="4" fill="#17181c" />
       </svg>
-      <span className={small ? 'text-lg' : 'text-xl'}>TripSplit</span>
+      <span className={cx('font-display leading-none font-black tracking-[0.01em] uppercase', small ? 'text-[19px]' : 'text-[22px]')}>
+        Trip<span className="mx-[3px] inline-block h-[0.72em] w-0 border-l-2 border-dotted border-ink-3 align-baseline" aria-hidden />Split
+      </span>
     </Link>
   );
 }

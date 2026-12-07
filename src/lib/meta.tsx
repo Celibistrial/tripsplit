@@ -2,22 +2,43 @@ import { Bed, Bike, Bus, Car, Footprints, Plane, ShoppingBag, Sparkles, TrainFro
 import type { Category, TravelMode } from './types';
 
 export const MODE_META: Record<TravelMode, { label: string; Icon: typeof Car; kmh: number; color: string }> = {
-  car: { label: 'Car / Cab', Icon: Car, kmh: 55, color: '#f2542d' },
-  bus: { label: 'Bus', Icon: Bus, kmh: 45, color: '#a855f7' },
-  train: { label: 'Train', Icon: TrainFront, kmh: 60, color: '#0e7c86' },
-  flight: { label: 'Flight', Icon: Plane, kmh: 600, color: '#0ea5e9' },
-  bike: { label: 'Bike / 2-wheeler', Icon: Bike, kmh: 35, color: '#eab308' },
-  walk: { label: 'Walking', Icon: Footprints, kmh: 4.5, color: '#10b981' },
+  car: { label: 'Car / Cab', Icon: Car, kmh: 55, color: '#e0522d' },
+  bus: { label: 'Bus', Icon: Bus, kmh: 45, color: '#8e5bd8' },
+  train: { label: 'Train', Icon: TrainFront, kmh: 60, color: '#00938c' },
+  flight: { label: 'Flight', Icon: Plane, kmh: 600, color: '#2f7fd6' },
+  bike: { label: 'Bike / 2-wheeler', Icon: Bike, kmh: 35, color: '#c98a00' },
+  walk: { label: 'Walking', Icon: Footprints, kmh: 4.5, color: '#2e9e63' },
 };
 
 export const CATEGORY_META: Record<Category, { label: string; Icon: typeof Car; color: string }> = {
-  stay: { label: 'Stay', Icon: Bed, color: '#6366f1' },
-  food: { label: 'Food', Icon: UtensilsCrossed, color: '#f2542d' },
-  transport: { label: 'Transport', Icon: CarTaxiFront, color: '#0e7c86' },
-  activities: { label: 'Activities', Icon: Sparkles, color: '#eab308' },
-  shopping: { label: 'Shopping', Icon: ShoppingBag, color: '#ec4899' },
-  other: { label: 'Other', Icon: Shapes, color: '#7b8496' },
+  stay: { label: 'Stay', Icon: Bed, color: '#6a5fe0' },
+  food: { label: 'Food', Icon: UtensilsCrossed, color: '#e0522d' },
+  transport: { label: 'Transport', Icon: CarTaxiFront, color: '#00938c' },
+  activities: { label: 'Activities', Icon: Sparkles, color: '#b98200' },
+  shopping: { label: 'Shopping', Icon: ShoppingBag, color: '#d6409f' },
+  other: { label: 'Other', Icon: Shapes, color: '#5e6168' },
 };
+
+/**
+ * Three-letter ticket code for a place, like an airport code: "Delhi" → DEL, "New Delhi" → NDE,
+ * "Mount Abu Road" → MAR. Purely decorative; the full name is always shown next to it.
+ */
+export function stopCode(name: string): string {
+  const words = name.normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, '').split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '···';
+  let code: string;
+  if (words.length >= 3) code = words.slice(0, 3).map((w) => [...w][0]).join('');
+  else if (words.length === 2) code = [...words[0]][0] + [...words[1]].slice(0, 2).join('');
+  else code = [...words[0]].slice(0, 3).join('');
+  return code.toUpperCase();
+}
+
+/** Formats a day as it is printed on a ticket: "03 DEC" */
+export function fmtTicketDate(t: number, year = false): string {
+  const d = new Date(t);
+  const s = `${String(d.getDate()).padStart(2, '0')} ${d.toLocaleDateString('en-IN', { month: 'short' }).toUpperCase().replace('.', '')}`;
+  return year ? `${s} ${d.getFullYear()}` : s;
+}
 
 /* ---------- dates ---------- */
 const pad = (n: number) => String(n).padStart(2, '0');

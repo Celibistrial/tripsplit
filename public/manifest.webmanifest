@@ -4,7 +4,7 @@
   "description": "Plan multi-stop group trips and settle expenses fairly.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f1e9",
-  "theme_color": "#f2542d",
+  "background_color": "#efeadf",
+  "theme_color": "#17181c",
   "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }
