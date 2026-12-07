@@ -46,7 +46,7 @@ Built solo for **PromptWars × CodersOfIITP** (GDG IIT Patna).
 | **Live balances** | Each person's running net balance on the Overview, plus a **time-travel slider** showing balances at the end of any day. |
 | **End-of-trip analysis** | Total and per-person spend, category donut, day-by-day trend with running total, paid vs consumed per person, settlement plan. |
 | **Minimised settlement** | Provably minimum number of payments (see below). |
-| **Responsive UI** | Mobile-first (bottom tab bar, bottom-sheet forms, one-thumb FAB for new expenses), desktop layout with tabs. Loading skeletons, empty states, error messages. Light and dark mode. |
+| **Responsive UI** | Mobile-first (floating bottom dock with the add-expense button in thumb reach, bottom-sheet forms), desktop layout with tabs. One consistent "ticket" design system: paper, ink and a single marigold accent, Archivo + Martian Mono type, perforated ticket stubs for the headline figures. Loading skeletons, empty states, error messages. Light and dark mode. |
 | **Deployment** | Firebase Hosting + Firestore + Firebase Auth. |
 
 ### Edge cases (Section 5)

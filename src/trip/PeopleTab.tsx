@@ -273,7 +273,7 @@ function AddPersonSheet({ onClose }: { onClose: () => void }) {
         <div className="flex flex-wrap gap-1.5">
           {Array.from({ length: Math.min(8, tripDay(trip.endDate, trip.startDate)) }, (_, i) => (
             <button type="button" key={i} onClick={() => { const d = new Date(trip.startDate); d.setDate(d.getDate() + i); d.setHours(9, 0, 0, 0); setJoined(toLocalInput(d.getTime())); }}
-              className="h-9 rounded-full border border-line px-3 text-[13px] font-semibold text-ink-2 transition hover:border-ink-3 hover:text-ink">Day {i + 1}</button>
+              className="h-10 rounded-full border border-line px-3.5 text-[13px] font-semibold text-ink-2 transition hover:border-ink-3 hover:text-ink sm:h-9">Day {i + 1}</button>
           ))}
         </div>
         {err && <ErrorBox>{err}</ErrorBox>}

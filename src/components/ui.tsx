@@ -18,7 +18,7 @@ export function Button({
       disabled={disabled || loading}
       className={cx(
         'inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold tracking-[-0.005em] transition duration-150 active:translate-y-px disabled:opacity-45 disabled:pointer-events-none select-none whitespace-nowrap',
-        size === 'sm' && 'h-9 px-3 text-[13.5px]',
+        size === 'sm' && 'h-10 px-3 text-[13.5px] sm:h-9',
         size === 'md' && 'h-11 px-4 text-[15px]',
         size === 'lg' && 'h-13 px-6 text-base',
         // marigold fill, ink type, a pressed bottom edge
@@ -69,7 +69,7 @@ export function SectionTitle({ children, action, className }: { children: ReactN
 }
 
 /* ---------- form controls ---------- */
-const fieldCls = 'w-full rounded-[10px] border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink placeholder:text-ink-3/80 outline-none transition focus:border-ink focus:ring-[3px] focus:ring-brand/55 disabled:opacity-60';
+const fieldCls = 'w-full rounded-[10px] border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink placeholder:text-ink-3/85 outline-none transition focus:border-ink focus:ring-[3px] focus:ring-brand/55 disabled:opacity-60';
 
 export function Field({ label, hint, error, children, className }: { label?: ReactNode; hint?: ReactNode; error?: string | null; children: ReactNode; className?: string }) {
   return (
@@ -112,7 +112,7 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
           onClick={() => onChange(o.value)}
           className={cx(
             'flex-1 rounded-[8px] font-semibold transition duration-150',
-            size === 'md' ? 'h-10 px-3 text-sm' : 'h-9 px-2 text-[13px]',
+            size === 'md' ? 'h-10 px-3 text-sm' : 'h-10 px-2 text-[13px] sm:h-9',
             value === o.value ? 'bg-ink text-bg' : 'text-ink-2 hover:text-ink',
           )}
         >

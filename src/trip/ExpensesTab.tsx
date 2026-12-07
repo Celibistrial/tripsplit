@@ -138,8 +138,8 @@ export default function ExpensesTab() {
                         <span className="min-w-0 flex-1">Includes {iss.map((i) => `${ctx.memberById.get(i.memberId)?.name} (${i.reason === 'not-joined' ? 'had not joined yet' : 'had left'})`).join(', ')}.{!ctx.isAdmin && ' An admin can fix this.'}</span>
                         {ctx.isAdmin && !ctx.closed && (
                           <span className="flex gap-1.5">
-                            <button className="h-8 rounded-lg bg-surface px-2.5 font-semibold text-ink" onClick={() => resolve(e, iss.map((i) => i.memberId), 'remove')}>Remove</button>
-                            <button className="h-8 rounded-lg px-2.5 font-semibold hover:bg-surface/50" onClick={() => resolve(e, iss.map((i) => i.memberId), 'keep')}>Keep</button>
+                            <button className="h-10 rounded-lg bg-surface px-3 font-semibold text-ink sm:h-8" onClick={() => resolve(e, iss.map((i) => i.memberId), 'remove')}>Remove</button>
+                            <button className="h-10 rounded-lg px-3 font-semibold hover:bg-surface/50 sm:h-8" onClick={() => resolve(e, iss.map((i) => i.memberId), 'keep')}>Keep</button>
                           </span>
                         )}
                       </div>

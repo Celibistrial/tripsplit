@@ -105,7 +105,7 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
                   <Smartphone className="size-4" /> UPI
                 </a>
               )}
-              <Button size="sm" variant="secondary" className="max-sm:h-10" icon={compact ? undefined : <Check className="size-4" />} onClick={() => setConfirm(t)}>
+              <Button size="sm" variant="secondary" icon={compact ? undefined : <Check className="size-4" />} onClick={() => setConfirm(t)}>
                 {compact ? 'Paid' : 'Mark paid'}
               </Button>
             </div>

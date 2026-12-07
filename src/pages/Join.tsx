@@ -98,7 +98,7 @@ export default function JoinPage() {
         {status === 'error' && <ErrorBox>{err}</ErrorBox>}
 
         {preview && !alreadyMember && (
-          <div className="ticket rise">
+          <div className="ticket">
             <div className="on-brand px-5 pt-4 pb-5 sm:px-6">
               <p className="label">You're invited · {fmtTicketDate(preview.trip.startDate)} – {fmtTicketDate(preview.trip.endDate)}</p>
               <h1 className="mt-2 font-display text-[44px] leading-[0.9] font-black break-words uppercase">{preview.trip.name}</h1>
