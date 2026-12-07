@@ -20,23 +20,32 @@ export default function PeopleTab({ onInvite }: { onInvite: () => void }) {
   const now = Date.now();
 
   return (
-    <div className="rise space-y-5">
-      <Card className="grain flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-        <div className="flex-1">
-          <p className="font-display text-lg font-bold">Invite people any time</p>
-          <p className="text-sm text-ink-3">Share code <b className="font-mono tracking-widest text-ink">{trip.joinCode}</b>. People who join mid-trip are only charged from their join time.</p>
+    <div className="rise space-y-4 sm:space-y-5">
+      {/* invite ticket: the join code is the stub */}
+      <section className="ticket sm:flex">
+        <div className="min-w-0 flex-1 px-5 py-4 sm:px-6 sm:py-5">
+          <p className="font-display text-[26px] leading-none font-extrabold">Invite people any time</p>
+          <p className="mt-2 max-w-md text-sm text-ink-3">Share code <b className="font-mono tracking-widest text-ink sm:hidden">{trip.joinCode}</b><span className="max-sm:hidden">or link</span>. People who join mid-trip are only charged from their join time.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button icon={<Share2 className="size-4" />} onClick={onInvite}>Invite</Button>
+            {isAdmin && <Button variant="secondary" icon={<UserPlus className="size-4" />} onClick={() => setAdding(true)}>Add person</Button>}
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button icon={<Share2 className="size-4" />} onClick={onInvite}>Invite</Button>
-          {isAdmin && <Button variant="secondary" icon={<UserPlus className="size-4" />} onClick={() => setAdding(true)}>Add person</Button>}
+        <div className="perf-v hidden sm:block" aria-hidden />
+        <div className="on-brand hidden w-60 shrink-0 flex-col justify-between px-6 py-5 sm:flex">
+          <div>
+            <p className="label">Join code</p>
+            <p className="mt-1 font-mono text-[28px] leading-none font-bold tracking-[0.14em]">{trip.joinCode}</p>
+          </div>
+          <div className="barcode mt-4 h-7 w-full text-ink opacity-80" aria-hidden />
         </div>
-      </Card>
+      </section>
 
       <Card className="p-2 sm:p-3">
-        <SectionTitle className="px-2 pt-2" action={isAdmin && <Button size="sm" variant="ghost" icon={<Settings className="size-4" />} onClick={() => setSettings(true)}>Trip settings</Button>}>
+        <SectionTitle className="mb-1 px-2 pt-2" action={isAdmin && <Button size="sm" variant="ghost" icon={<Settings className="size-4" />} onClick={() => setSettings(true)}>Trip settings</Button>}>
           {members.length} people
         </SectionTitle>
-        <ul className="divide-y divide-line">
+        <ul className="divide-y divide-dashed divide-line">
           {members.map((m) => {
             const left = m.leftAt != null && m.leftAt <= now;
             const leaving = m.leftAt != null && m.leftAt > now;
@@ -44,10 +53,10 @@ export default function PeopleTab({ onInvite }: { onInvite: () => void }) {
             const b = balances[m.id];
             const canEdit = isAdmin || m.id === me?.id;
             return (
-              <li key={m.id} className="flex items-center gap-3 px-2 py-3">
-                <Avatar name={m.name} color={m.color} size={40} dim={left} />
+              <li key={m.id} className="flex items-center gap-3 px-2 py-3.5">
+                <Avatar name={m.name} color={m.color} size={42} dim={left} />
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-1.5 font-semibold">
+                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-base leading-tight font-semibold">
                     {m.name}{m.id === me?.id && <span className="font-normal text-ink-3">(you)</span>}
                     {m.role === 'admin' && <Badge tone="brand"><Crown className="size-3" /> Admin</Badge>}
                     {left && <Badge tone="warn">Left</Badge>}
@@ -55,7 +64,7 @@ export default function PeopleTab({ onInvite }: { onInvite: () => void }) {
                     {notYet && <Badge tone="sea">Joining later</Badge>}
                     {!m.uid && <Badge>Not on the app yet</Badge>}
                   </p>
-                  <p className="mt-0.5 text-xs text-ink-3">
+                  <p className="mt-1 text-xs leading-snug text-ink-3">
                     Joined {fmtDateTime(m.joinedAt)} ({dayLabel(m.joinedAt, trip.startDate)})
                     {m.leftAt != null && <> · {left ? 'left' : 'leaves'} {fmtDateTime(m.leftAt)} ({dayLabel(m.leftAt, trip.startDate)})</>}
                     {m.upi && <> · UPI {m.upi}</>}
@@ -63,8 +72,8 @@ export default function PeopleTab({ onInvite }: { onInvite: () => void }) {
                 </div>
                 {b && (
                   <div className="hidden text-right sm:block">
-                    <p className={`num text-sm font-bold ${b.net > 0 ? 'text-good' : b.net < 0 ? 'text-bad' : 'text-ink-3'}`}>{formatMoney(b.net, trip.currency, { sign: true })}</p>
-                    <p className="text-[11px] text-ink-3">paid {formatMoney(b.paid, trip.currency, { compact: true })}</p>
+                    <p className={`num font-display text-[19px] leading-none font-extrabold ${b.net > 0 ? 'text-good' : b.net < 0 ? 'text-bad' : 'text-ink-3'}`}>{formatMoney(b.net, trip.currency, { sign: true })}</p>
+                    <p className="mt-1 text-xs text-ink-3">paid {formatMoney(b.paid, trip.currency, { compact: true })}</p>
                   </div>
                 )}
                 {canEdit && <IconButton label={`Edit ${m.name}`} onClick={() => setEditing(m)}><Pencil className="size-4" /></IconButton>}
@@ -74,14 +83,18 @@ export default function PeopleTab({ onInvite }: { onInvite: () => void }) {
         </ul>
       </Card>
 
-      <Card className="p-4 text-sm text-ink-2">
-        <p className="font-semibold text-ink">How joining and leaving works</p>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>New expenses only include people who were on the trip at the expense's date and time.</li>
-          <li>People marked as left are not charged for anything after they leave.</li>
-          <li>Admins can still include someone in an earlier expense on purpose. It's shown as an <Badge tone="warn">Admin override</Badge>.</li>
-          <li>Friends who aren't on the app can be added by an admin. When they open the invite link they can claim their spot.</li>
-        </ul>
+      <Card className="p-4 sm:p-5">
+        <p className="font-display text-[22px] leading-none font-extrabold">How joining and leaving works</p>
+        <ol className="mt-3 grid gap-x-8 gap-y-2.5 text-sm leading-snug text-ink-2 sm:grid-cols-2">
+          {[
+            <>New expenses only include people who were on the trip at the expense's date and time.</>,
+            <>People marked as left are not charged for anything after they leave.</>,
+            <>Admins can still include someone in an earlier expense on purpose. It's shown as an <Badge tone="warn">Admin override</Badge>.</>,
+            <>Friends who aren't on the app can be added by an admin. When they open the invite link they can claim their spot.</>,
+          ].map((t, i) => (
+            <li key={i} className="flex gap-3"><span className="label mt-0.5 shrink-0">0{i + 1}</span><span>{t}</span></li>
+          ))}
+        </ol>
       </Card>
 
       {editing && <MemberSheet m={editing} onClose={() => setEditing(null)} expenses={expenses} usedInExpenses={expenses.some((e) => e.paidBy === editing.id || e.participants.includes(editing.id))} />}
@@ -163,9 +176,9 @@ function MemberSheet({ m, onClose, usedInExpenses, expenses }: { m: Member; onCl
             With the new {review.patch.leftAt !== undefined && review.patch.leftAt != null ? 'leave' : 'join'} time, {m.name} wasn't on the trip for{' '}
             <b>{review.affected.length} expense{review.affected.length > 1 ? 's' : ''}</b> they're currently charged for ({formatMoney(total, trip.currency)} in total):
           </p>
-          <ul className="max-h-48 divide-y divide-line overflow-y-auto rounded-xl border border-line text-sm">
+          <ul className="max-h-48 divide-y divide-dashed divide-line overflow-y-auto rounded-[12px] border border-line text-sm">
             {review.affected.map((x) => (
-              <li key={x.id} className="flex justify-between gap-3 px-3 py-2"><span className="truncate">{x.title} <span className="text-ink-3">· {dayLabel(x.date, trip.startDate)}</span></span><span className="num shrink-0 font-semibold">{formatMoney(x.amount, trip.currency)}</span></li>
+              <li key={x.id} className="flex items-baseline justify-between gap-3 px-3 py-2.5"><span className="truncate font-medium">{x.title} <span className="font-normal text-ink-3">· {dayLabel(x.date, trip.startDate)}</span></span><span className="num shrink-0 font-display text-[17px] font-extrabold">{formatMoney(x.amount, trip.currency)}</span></li>
             ))}
           </ul>
           <Button className="w-full" loading={busy} onClick={() => commit(review.patch, review.what, review.affected, 'remove')}>Remove {m.name} from these (recommended)</Button>
@@ -197,13 +210,13 @@ function MemberSheet({ m, onClose, usedInExpenses, expenses }: { m: Member; onCl
           <Input value={upi} onChange={(e) => setUpi(e.target.value)} placeholder="name@okaxis" disabled={!isAdmin && !isMe} />
         </Field>
         {isAdmin ? (
-          <div className="space-y-3 rounded-xl border border-line p-3">
+          <div className="space-y-3 rounded-[12px] border border-line p-3.5">
             <p className="flex items-center gap-2 text-sm font-semibold"><CalendarClock className="size-4 text-ink-3" /> On the trip</p>
             <Field label="Joined at" hint="Expenses before this time won't include them by default">
               <Input type="datetime-local" value={joined} onChange={(e) => setJoined(e.target.value)} />
             </Field>
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input type="checkbox" checked={hasLeft} onChange={(e) => setHasLeft(e.target.checked)} className="size-4 accent-[var(--brand)]" />
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium">
+              <input type="checkbox" checked={hasLeft} onChange={(e) => setHasLeft(e.target.checked)} className="size-[18px] accent-[var(--ink)]" />
               <LogOut className="size-4 text-ink-3" /> Left the trip early
             </label>
             {hasLeft && (
@@ -260,7 +273,7 @@ function AddPersonSheet({ onClose }: { onClose: () => void }) {
         <div className="flex flex-wrap gap-1.5">
           {Array.from({ length: Math.min(8, tripDay(trip.endDate, trip.startDate)) }, (_, i) => (
             <button type="button" key={i} onClick={() => { const d = new Date(trip.startDate); d.setDate(d.getDate() + i); d.setHours(9, 0, 0, 0); setJoined(toLocalInput(d.getTime())); }}
-              className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-surface-2">Day {i + 1}</button>
+              className="h-9 rounded-full border border-line px-3 text-[13px] font-semibold text-ink-2 transition hover:border-ink-3 hover:text-ink">Day {i + 1}</button>
           ))}
         </div>
         {err && <ErrorBox>{err}</ErrorBox>}

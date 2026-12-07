@@ -1,7 +1,7 @@
 import { BarChart3, CalendarDays, Download, Lock, Printer, Receipt, Trophy, Unlock, Users, Wallet } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { Avatar, Badge, Button, Card, EmptyState, SectionTitle, Sheet, cx, errorMessage, useToast } from '../components/ui';
 import { setTripStatus } from '../lib/db';
@@ -120,38 +120,49 @@ export default function ReportTab() {
   const Tip = ({ active, payload, label }: TipProps) => {
     if (!active || !payload?.length) return null;
     return (
-      <div className="rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-lg">
-        {label != null && <div className="mb-1 font-semibold text-ink">{String(label)}</div>}
+      <div className="rounded-[10px] bg-ink px-3 py-2 text-xs text-bg shadow-pop">
+        {label != null && <div className="label mb-1.5 !text-bg/70">{String(label)}</div>}
         {payload.map((p, i) => (
-          <div key={i} className="flex items-center gap-2 text-ink-2">
-            <span className="size-2.5 rounded-full" style={{ background: p.color ?? p.fill }} />
-            <span>{String(p.name ?? '')}</span>
-            <span className="num ml-auto pl-3 font-semibold text-ink">{money(Number(p.value ?? 0))}</span>
+          <div key={i} className="flex items-center gap-2 py-0.5">
+            <span className="size-2.5 rounded-[3px]" style={{ background: p.color ?? p.fill }} />
+            <span className="opacity-80">{String(p.name ?? '')}</span>
+            <span className="num ml-auto pl-4 font-display text-[15px] leading-none font-extrabold">{money(Number(p.value ?? 0))}</span>
           </div>
         ))}
       </div>
     );
   };
 
-  const axis = { fill: colors.ink3, fontSize: 11 };
+  const axis = { fill: colors.ink3, fontSize: 11, fontFamily: 'Archivo, sans-serif' };
+  // series colours: marigold = what was spent / consumed, ink = what was paid / the running total
+  const cSpend = colors.brand, cInk = colors.ink;
+  const LegendKey = ({ items }: { items: { color: string; label: string; line?: boolean }[] }) => (
+    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
+      {items.map((it) => (
+        <span key={it.label} className="flex items-center gap-1.5">
+          <span className={it.line ? 'h-0.5 w-4 rounded-full' : 'size-2.5 rounded-[3px]'} style={{ background: it.color }} />{it.label}
+        </span>
+      ))}
+    </div>
+  );
 
   return (
-    <div className="rise space-y-4 pb-6">
+    <div className="rise space-y-4 pb-6 sm:space-y-5">
       {/* status banner */}
-      <div className={cx('no-print flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3',
-        closed ? 'border-good/30 bg-good-soft' : 'border-warn/30 bg-warn-soft')}>
-        {closed ? <Lock className="size-5 text-good" /> : <BarChart3 className="size-5 text-warn" />}
-        <div className="min-w-0 flex-1 text-sm">
+      <div className={cx('no-print flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[14px] border px-4 py-3',
+        closed ? 'border-good/35 bg-good-soft' : 'border-line bg-surface-2/70')}>
+        {closed ? <Lock className="size-5 shrink-0 text-good" /> : <BarChart3 className="size-5 shrink-0 text-ink-3" />}
+        <div className="min-w-0 flex-1 basis-56 text-sm leading-snug">
           {closed ? (
             <><b className="text-good">Trip closed{trip.closedAt ? ` on ${fmtDateTime(trip.closedAt)}` : ''}.</b> <span className="text-ink-2">This is the final report — expenses are locked.</span></>
           ) : (
-            <><b className="text-warn">Live preview.</b> <span className="text-ink-2">The final report is generated when the admin closes the trip.</span></>
+            <><b className="text-ink">Live preview.</b> <span className="text-ink-2">The final report is generated when the admin closes the trip.</span></>
           )}
         </div>
         {isAdmin && (closed ? (
           <Button size="sm" variant="secondary" icon={<Unlock className="size-4" />} loading={busy} onClick={() => doClose('open')}>Reopen</Button>
         ) : (
-          <Button size="sm" icon={<Lock className="size-4" />} onClick={() => setConfirmClose(true)}>Close trip & settle</Button>
+          <Button size="sm" variant="sea" icon={<Lock className="size-4" />} onClick={() => setConfirmClose(true)}>Close trip & settle</Button>
         ))}
       </div>
 
@@ -166,14 +177,22 @@ export default function ReportTab() {
           action={!closed ? <Button onClick={() => ctx.openExpense()}>Add the first expense</Button> : undefined} />
       ) : (
         <>
-          {/* KPIs */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Kpi icon={<Wallet className="size-4" />} label="Total trip cost" value={money(a.total)} accent />
-            <Kpi icon={<Users className="size-4" />} label="Average per person" value={money(Math.round(avg))} sub={`${members.length} people`} />
-            <Kpi icon={<Receipt className="size-4" />} label="Expenses" value={String(real.length)} sub={biggest ? `Biggest: ${biggest.title}` : undefined} />
-            <Kpi icon={<CalendarDays className="size-4" />} label="Days" value={String(days)} sub={`${money(Math.round(a.total / Math.max(1, days)))} / day`} />
-            <Kpi icon={<Trophy className="size-4" />} label="Top category" value={topCat?.name ?? '—'} sub={topCat ? `${topCat.pct.toFixed(0)}% · ${money(topCat.value)}` : undefined} className="col-span-2 lg:col-span-1" />
-          </div>
+          {/* headline figures: one ticket, the total on the stub */}
+          <section className="ticket lg:flex" aria-label="Trip totals">
+            <div className="on-brand px-5 py-4 lg:w-[27%] lg:px-6 lg:py-5">
+              <div className="label flex items-center gap-1.5"><Wallet className="size-3.5" />Total trip cost</div>
+              <div className="num mt-1.5 font-display text-[46px] leading-none font-black tracking-[-0.01em]">{money(a.total)}</div>
+              <div className="mt-2 text-xs font-medium text-ink-2">{fmtDate(trip.startDate)} – {fmtDate(trip.endDate)} · {cur}</div>
+            </div>
+            <div className="perf-h lg:hidden" aria-hidden />
+            <div className="perf-v hidden lg:block" aria-hidden />
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-y-4 px-5 py-4 sm:grid-cols-4 lg:items-start lg:gap-0 lg:divide-x lg:divide-dashed lg:divide-line lg:px-0 lg:py-5">
+              <Kpi icon={<Users className="size-3.5" />} label="Per person" value={money(Math.round(avg))} sub={`average of ${members.length} people`} />
+              <Kpi icon={<Receipt className="size-3.5" />} label="Expenses" value={String(real.length)} sub={biggest ? `Biggest: ${biggest.title}` : undefined} />
+              <Kpi icon={<CalendarDays className="size-3.5" />} label="Days" value={String(days)} sub={`${money(Math.round(a.total / Math.max(1, days)))} / day`} />
+              <Kpi icon={<Trophy className="size-3.5" />} label="Top category" value={topCat?.name ?? '—'} sub={topCat ? `${topCat.pct.toFixed(0)}% · ${money(topCat.value)}` : undefined} />
+            </div>
+          </section>
 
           {/* per person */}
           <Card className="p-4 sm:p-5">
@@ -181,83 +200,81 @@ export default function ReportTab() {
             <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-3">
-                    <th className="py-2 pr-2 font-semibold">Person</th>
-                    <th className="py-2 text-right font-semibold">Paid</th>
-                    <th className="py-2 text-right font-semibold">Consumed</th>
-                    <th className="hidden py-2 text-right font-semibold sm:table-cell">Settled</th>
-                    <th className="py-2 text-right font-semibold">Net</th>
+                  <tr className="border-b border-ink text-left">
+                    <th className="label py-2 pr-2 font-medium">Person</th>
+                    <th className="label py-2 text-right font-medium">Paid</th>
+                    <th className="label py-2 text-right font-medium">Consumed</th>
+                    <th className="label hidden py-2 text-right font-medium sm:table-cell">Settled</th>
+                    <th className="label py-2 text-right font-medium">Net</th>
                   </tr>
                 </thead>
                 <tbody className="num">
                   {personData.map((p) => {
                     const m = memberById.get(p.id);
                     return (
-                      <tr key={p.id} className="border-b border-line/60 last:border-0">
-                        <td className="py-2.5">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <Avatar name={p.name} color={p.color} size={26} dim={m?.leftAt != null} />
-                            <span className="truncate font-semibold">{p.name}</span>
+                      <tr key={p.id} className="border-b border-dashed border-line">
+                        <td className="py-3">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <Avatar name={p.name} color={p.color} size={28} dim={m?.leftAt != null} />
+                            <span className="truncate text-[15px] font-semibold">{p.name}</span>
                             {m?.leftAt != null && <Badge className="hidden sm:inline-flex">left</Badge>}
                           </div>
                         </td>
-                        <td className="py-2.5 text-right">{money(p.paid)}</td>
-                        <td className="py-2.5 text-right">{money(p.consumed)}</td>
-                        <td className="hidden py-2.5 text-right text-xs text-ink-3 sm:table-cell">
+                        <td className="py-3 pl-2 text-right">{money(p.paid)}</td>
+                        <td className="py-3 pl-2 text-right">{money(p.consumed)}</td>
+                        <td className="hidden py-3 pl-2 text-right text-xs text-ink-3 sm:table-cell">
                           {p.sent || p.received ? <>{p.sent ? `sent ${money(p.sent)}` : ''}{p.sent && p.received ? ' · ' : ''}{p.received ? `got ${money(p.received)}` : ''}</> : '—'}
                         </td>
-                        <td className={cx('py-2.5 text-right font-bold', p.net > 0 ? 'text-good' : p.net < 0 ? 'text-bad' : 'text-ink-3')}>
-                          {p.net === 0 ? 'settled' : <><span className="hidden sm:inline">{p.net > 0 ? 'gets ' : 'owes '}</span>{money(p.net, true)}</>}
+                        <td className={cx('py-3 pl-2 text-right', p.net > 0 ? 'text-good' : p.net < 0 ? 'text-bad' : 'text-ink-3')}>
+                          {p.net === 0 ? <span className="font-semibold">settled</span> : <><span className="hidden text-xs font-medium sm:inline">{p.net > 0 ? 'gets ' : 'owes '}</span><span className="font-display text-[18px] leading-none font-extrabold">{money(p.net, true)}</span></>}
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
                 <tfoot>
-                  <tr className="text-xs text-ink-3">
-                    <td className="pt-2 font-semibold">Total</td>
-                    <td className="num pt-2 text-right font-semibold">{money(personData.reduce((s, p) => s + p.paid, 0))}</td>
-                    <td className="num pt-2 text-right font-semibold">{money(personData.reduce((s, p) => s + p.consumed, 0))}</td>
+                  <tr className="text-[13px] text-ink-2">
+                    <td className="label pt-3">Total</td>
+                    <td className="num pt-3 text-right font-semibold">{money(personData.reduce((s, p) => s + p.paid, 0))}</td>
+                    <td className="num pt-3 text-right font-semibold">{money(personData.reduce((s, p) => s + p.consumed, 0))}</td>
                     <td className="hidden sm:table-cell" />
-                    <td className="pt-2 text-right">sums to {money(personData.reduce((s, p) => s + p.net, 0))}</td>
+                    <td className="pt-3 text-right text-xs text-ink-3">sums to {money(personData.reduce((s, p) => s + p.net, 0))}</td>
                   </tr>
                 </tfoot>
               </table>
             </div>
           </Card>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
             {/* category donut */}
             <Card className="p-4 sm:p-5">
               <SectionTitle>Spending by category</SectionTitle>
-              <div className="flex flex-col items-center gap-4 sm:flex-row">
-                <div className="relative h-52 w-52 shrink-0">
+              <div className="flex flex-col items-center gap-5 sm:flex-row">
+                <div className="relative size-48 shrink-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={categoryData} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="100%" paddingAngle={categoryData.length > 1 ? 2 : 0} stroke={colors.surface} strokeWidth={2} isAnimationActive={false}>
+                      <Pie data={categoryData} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={0} stroke={colors.surface} strokeWidth={categoryData.length > 1 ? 2 : 0} startAngle={90} endAngle={-270} isAnimationActive={false}>
                         {categoryData.map((c) => <Cell key={c.key} fill={c.color} />)}
                       </Pie>
                       <Tooltip content={(p) => <Tip {...(p as TipProps)} label={undefined} />} />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">Total</span>
-                    <span className="num font-display text-lg font-extrabold">{compact(a.total)}</span>
+                    <span className="label">Total</span>
+                    <span className="num mt-1 font-display text-[26px] leading-none font-black">{compact(a.total)}</span>
                   </div>
                 </div>
-                <ul className="w-full space-y-2">
+                <ul className="w-full space-y-2.5">
                   {categoryData.map((c) => {
                     const Icon = CATEGORY_META[c.key as Category]?.Icon;
                     return (
                       <li key={c.key} className="text-sm">
-                        <div className="flex items-center gap-2">
-                          <span className="flex size-6 items-center justify-center rounded-lg text-white" style={{ background: c.color }}>{Icon && <Icon className="size-3.5" />}</span>
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex size-7 items-center justify-center rounded-[8px] text-white" style={{ background: c.color }}>{Icon && <Icon className="size-3.5" />}</span>
                           <span className="font-semibold">{c.name}</span>
-                          <span className="num ml-auto font-semibold">{money(c.value)}</span>
-                          <span className="num w-11 text-right text-xs text-ink-3">{c.pct.toFixed(0)}%</span>
-                        </div>
-                        <div className="mt-1 ml-8 h-1.5 rounded-full bg-surface-2">
-                          <div className="h-full rounded-full" style={{ width: `${c.pct}%`, background: c.color }} />
+                          <span className="leader" aria-hidden />
+                          <span className="num font-display text-[17px] leading-none font-extrabold">{money(c.value)}</span>
+                          <span className="label num w-9 text-right">{c.pct.toFixed(0)}%</span>
                         </div>
                       </li>
                     );
@@ -269,24 +286,19 @@ export default function ReportTab() {
             {/* paid vs consumed */}
             <Card className="p-4 sm:p-5">
               <SectionTitle>Paid vs. consumed</SectionTitle>
-              <div className="h-60">
+              <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={personData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barGap={2}>
-                    <CartesianGrid vertical={false} stroke={colors.line} strokeDasharray="3 3" />
-                    <XAxis dataKey="name" tick={axis} tickLine={false} axisLine={{ stroke: colors.line }} interval={0} />
-                    <YAxis tick={axis} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => compact(v)} />
-                    <Tooltip cursor={{ fill: colors.surface2, opacity: 0.6 }} content={(p) => <Tip {...(p as TipProps)} />} />
-                    <Bar dataKey="paid" name="Paid" radius={[6, 6, 0, 0]} isAnimationActive={false}>
-                      {personData.map((p) => <Cell key={p.id} fill={p.color} />)}
-                    </Bar>
-                    <Bar dataKey="consumed" name="Consumed" radius={[6, 6, 0, 0]} fill={colors.ink3} fillOpacity={0.45} isAnimationActive={false} />
+                  <BarChart data={personData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barGap={2} barCategoryGap="28%">
+                    <CartesianGrid vertical={false} stroke={colors.line} />
+                    <XAxis dataKey="name" tick={axis} tickLine={false} axisLine={{ stroke: colors.ink3 }} interval={0} />
+                    <YAxis tick={axis} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => compact(v)} />
+                    <Tooltip cursor={{ fill: colors.surface2, opacity: 0.55 }} content={(p) => <Tip {...(p as TipProps)} />} />
+                    <Bar dataKey="paid" name="Paid" radius={[4, 4, 0, 0]} maxBarSize={22} fill={cInk} isAnimationActive={false} />
+                    <Bar dataKey="consumed" name="Consumed" radius={[4, 4, 0, 0]} maxBarSize={22} fill={cSpend} isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
-                <span className="flex items-center gap-1.5"><span className="flex -space-x-1">{personData.slice(0, 3).map((p) => <span key={p.id} className="size-2.5 rounded-sm" style={{ background: p.color }} />)}</span>Paid (each person's colour)</span>
-                <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ink-3/45" />Consumed (their share)</span>
-              </div>
+              <LegendKey items={[{ color: cInk, label: 'Paid' }, { color: cSpend, label: 'Consumed (their share)' }]} />
             </Card>
           </div>
 
@@ -295,20 +307,27 @@ export default function ReportTab() {
             <SectionTitle action={<Badge tone="neutral">{days} day{days === 1 ? '' : 's'}</Badge>}>Day-by-day spending</SectionTitle>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={dayData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke={colors.line} strokeDasharray="3 3" />
-                  <XAxis dataKey="short" tick={axis} tickLine={false} axisLine={{ stroke: colors.line }} minTickGap={8} />
-                  <YAxis yAxisId="d" tick={axis} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => compact(v)} />
-                  <YAxis yAxisId="c" orientation="right" tick={axis} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => compact(v)} />
-                  <Tooltip cursor={{ fill: colors.surface2, opacity: 0.6 }} content={(p) => {
+                <ComposedChart data={dayData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid vertical={false} stroke={colors.line} />
+                  <XAxis dataKey="short" tick={axis} tickLine={false} axisLine={{ stroke: colors.ink3 }} minTickGap={8} />
+                  <YAxis tick={axis} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => compact(v)} />
+                  <Tooltip cursor={{ fill: colors.surface2, opacity: 0.55 }} content={(p) => {
                     const tp = p as TipProps & { payload?: ReadonlyArray<{ payload?: { label?: string } }> };
                     return <Tip {...tp} label={tp.payload?.[0]?.payload?.label} />;
                   }} />
-                  <Legend wrapperStyle={{ fontSize: 12, color: colors.ink2 }} />
-                  <Bar yAxisId="d" dataKey="amount" name="Spent that day" fill={colors.brand} radius={[6, 6, 0, 0]} isAnimationActive={false} />
-                  <Line yAxisId="c" type="monotone" dataKey="cumulative" name="Running total" stroke={colors.sea} strokeWidth={2.5} dot={false} isAnimationActive={false} />
+                  <Bar dataKey="amount" name="Spent that day" fill={cSpend} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="cumulative" name="Running total" stroke={cInk} strokeWidth={2} dot={{ r: 4, fill: cInk, stroke: colors.surface, strokeWidth: 2 }} activeDot={{ r: 5, fill: cInk, stroke: colors.surface, strokeWidth: 2 }} isAnimationActive={false} />
                 </ComposedChart>
               </ResponsiveContainer>
+            </div>
+            <LegendKey items={[{ color: cSpend, label: 'Spent that day' }, { color: cInk, label: 'Running total', line: true }]} />
+            {/* the same numbers as a table, for screen readers */}
+            <div className="sr-only">
+              <table>
+                <caption>Spending per day and running total</caption>
+                <thead><tr><th>Day</th><th>Spent</th><th>Running total</th></tr></thead>
+                <tbody>{dayData.map((d) => <tr key={d.key}><td>{d.label}</td><td>{money(d.amount)}</td><td>{money(d.cumulative)}</td></tr>)}</tbody>
+              </table>
             </div>
           </Card>
         </>
@@ -335,8 +354,9 @@ export default function ReportTab() {
       >
         <div className="space-y-3 text-[15px] text-ink-2">
           <p>Closing locks all expenses and generates the final report with the settlement plan for everyone in the group.</p>
-          <p className="rounded-xl bg-surface-2 px-3 py-2 text-sm">
-            Total: <b className="num text-ink">{money(a.total)}</b> · {a.transfers.length} payment{a.transfers.length === 1 ? '' : 's'} to settle
+          <p className="flex items-baseline gap-2 rounded-[10px] bg-surface-2 px-3.5 py-3 text-sm">
+            <span className="label">Total</span><b className="num font-display text-2xl leading-none font-extrabold text-ink">{money(a.total)}</b>
+            <span className="leader" aria-hidden /><span>{a.transfers.length} payment{a.transfers.length === 1 ? '' : 's'} to settle</span>
           </p>
           <p className="text-sm text-ink-3">You can reopen it later if something was missed.</p>
         </div>
@@ -345,12 +365,12 @@ export default function ReportTab() {
   );
 }
 
-function Kpi({ icon, label, value, sub, accent, className }: { icon: ReactNode; label: string; value: string; sub?: string; accent?: boolean; className?: string }) {
+function Kpi({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string; sub?: string }) {
   return (
-    <Card className={cx('p-4', accent && 'border-brand/30 bg-brand-soft', className)}>
-      <div className={cx('flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide', accent ? 'text-brand' : 'text-ink-3')}>{icon}{label}</div>
-      <div className="num mt-1.5 truncate font-display text-2xl font-extrabold">{value}</div>
-      {sub && <div className="mt-0.5 truncate text-xs text-ink-3">{sub}</div>}
-    </Card>
+    <div className="min-w-0 pr-3 lg:px-5">
+      <div className="label flex items-center gap-1.5">{icon}<span className="truncate">{label}</span></div>
+      <div className="num mt-1.5 truncate font-display text-[28px] leading-none font-extrabold">{value}</div>
+      {sub && <div className="mt-1.5 truncate text-xs text-ink-3" title={sub}>{sub}</div>}
+    </div>
   );
 }

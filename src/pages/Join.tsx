@@ -1,11 +1,11 @@
-import { ArrowRight, CalendarDays, Clock, Users } from 'lucide-react';
+import { ArrowRight, Clock } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Logo, ThemeToggle } from '../components/Chrome';
-import { Avatar, Badge, Button, Card, cx, ErrorBox, errorMessage, Field, Input, Spinner } from '../components/ui';
+import { Avatar, Button, Card, cx, ErrorBox, errorMessage, Field, Input, Note, Spinner } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { findTripByCode, getTripPreview, joinTrip } from '../lib/db';
-import { fmtDate, fmtDateTime } from '../lib/meta';
+import { fmtDateTime, fmtTicketDate } from '../lib/meta';
 import type { Member, Trip } from '../lib/types';
 
 export default function JoinPage() {
@@ -70,76 +70,79 @@ export default function JoinPage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex max-w-5xl items-center px-4 py-4"><Logo /><div className="ml-auto"><ThemeToggle /></div></header>
-      <main className="mx-auto max-w-md px-4 pb-16">
+      <header className="mx-auto flex h-16 max-w-6xl items-center px-4"><Logo /><div className="ml-auto"><ThemeToggle /></div></header>
+      <main className="mx-auto max-w-md px-4 pt-2 pb-16 sm:pt-8">
         {!codeParam && (
-          <Card className="rise p-5">
-            <h1 className="font-display text-2xl font-extrabold">Join a trip</h1>
-            <p className="mt-1 text-sm text-ink-3">Enter the code your friend shared.</p>
-            <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (code.trim()) navigate(`/join/${code.trim().toUpperCase()}`); }}>
-              <Input autoFocus placeholder="K7Q2XP" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="font-mono tracking-widest" maxLength={8} />
-              <Button type="submit" variant="sea">Find</Button>
+          <Card className="rise p-5 sm:p-6">
+            <p className="label">Got an invite?</p>
+            <h1 className="mt-2 font-display text-[40px] leading-[0.92] font-black uppercase">Join a trip</h1>
+            <p className="mt-2 text-sm text-ink-3">Enter the code your friend shared.</p>
+            <form className="mt-5 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (code.trim()) navigate(`/join/${code.trim().toUpperCase()}`); }}>
+              <Input autoFocus aria-label="Join code" placeholder="K7Q2XP" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="h-12 py-0 font-mono text-lg font-semibold tracking-[0.2em]" maxLength={8} />
+              <Button type="submit" variant="sea" className="h-12 px-5">Find</Button>
             </form>
           </Card>
         )}
 
         {status === 'loading' && (
-          <Card className="flex items-center gap-3 p-5"><Spinner /> <span className="text-sm text-ink-2">Finding your trip…</span></Card>
+          <Card className="flex items-center gap-3 p-5" aria-busy="true"><Spinner /> <span className="text-sm text-ink-2">Finding your trip…</span></Card>
         )}
         {status === 'notfound' && (
-          <Card className="p-5">
-            <p className="font-display text-lg font-bold">No trip with code “{codeParam}”</p>
-            <p className="mt-1 text-sm text-ink-3">Check the code with whoever invited you. Codes are 6 letters and numbers.</p>
-            <Link to="/join" className="mt-3 inline-block text-sm font-semibold text-brand">Try another code</Link>
+          <Card className="rise p-5 sm:p-6">
+            <p className="label">Ticket not found</p>
+            <p className="mt-2 font-display text-[28px] leading-none font-extrabold">No trip with code “{codeParam}”</p>
+            <p className="mt-2 text-sm text-ink-3">Check the code with whoever invited you. Codes are 6 letters and numbers.</p>
+            <Link to="/join" className="tlink mt-4 inline-flex items-center gap-1 text-sm">Try another code <ArrowRight className="size-4" /></Link>
           </Card>
         )}
         {status === 'error' && <ErrorBox>{err}</ErrorBox>}
 
         {preview && !alreadyMember && (
-          <Card className="rise overflow-hidden">
-            <div className="grain border-b border-line bg-surface-2/50 p-5">
-              <Badge tone="brand">You're invited</Badge>
-              <h1 className="mt-2 font-display text-3xl font-extrabold leading-tight">{preview.trip.name}</h1>
-              <p className="mt-1 text-ink-2">{preview.trip.origin} → {preview.trip.destination}</p>
-              <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-3">
-                <span className="flex items-center gap-1"><CalendarDays className="size-3.5" />{fmtDate(preview.trip.startDate)} – {fmtDate(preview.trip.endDate)}</span>
-                <span className="flex items-center gap-1"><Users className="size-3.5" />{preview.members.length} people</span>
-              </div>
-              <div className="mt-3 flex -space-x-2">
-                {preview.members.slice(0, 8).map((m) => <Avatar key={m.id} name={m.name} color={m.color} size={30} ring />)}
+          <div className="ticket rise">
+            <div className="on-brand px-5 pt-4 pb-5 sm:px-6">
+              <p className="label">You're invited · {fmtTicketDate(preview.trip.startDate)} – {fmtTicketDate(preview.trip.endDate)}</p>
+              <h1 className="mt-2 font-display text-[44px] leading-[0.9] font-black break-words uppercase">{preview.trip.name}</h1>
+              <p className="mt-2.5 flex items-center gap-2 text-[15px] font-semibold">
+                <span className="truncate">{preview.trip.origin}</span><ArrowRight className="size-4 shrink-0" aria-label="to" /><span className="truncate">{preview.trip.destination}</span>
+              </p>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="flex -space-x-2">
+                  {preview.members.slice(0, 8).map((m) => <span key={m.id} className="rounded-full ring-2 ring-brand"><Avatar name={m.name} color={m.color} size={30} /></span>)}
+                </div>
+                <span className="text-xs font-medium text-ink-2">{preview.members.length} people going</span>
               </div>
             </div>
-            <form onSubmit={submit} className="space-y-4 p-5">
+            <div className="perf-h" aria-hidden />
+            <form onSubmit={submit} className="space-y-4 px-5 pt-5 pb-5 sm:px-6">
               {preview.trip.status === 'closed' && <ErrorBox>This trip has been closed by the admin. You can still join to view the settlement.</ErrorBox>}
               {placeholders.length > 0 && (
                 <div>
-                  <p className="mb-2 text-[13px] font-semibold text-ink-2">Are you one of these people?</p>
+                  <p className="label mb-2">Are you one of these people?</p>
                   <div className="flex flex-wrap gap-2">
                     {placeholders.map((m) => (
-                      <button type="button" key={m.id} onClick={() => setClaim(claim === m.id ? null : m.id)}
-                        className={cx('flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition', claim === m.id ? 'border-brand bg-brand-soft text-brand' : 'border-line hover:bg-surface-2')}>
-                        <Avatar name={m.name} color={m.color} size={24} /> {m.name}
+                      <button type="button" key={m.id} onClick={() => setClaim(claim === m.id ? null : m.id)} aria-pressed={claim === m.id}
+                        className={cx('flex h-10 items-center gap-2 rounded-full border pr-3.5 pl-1.5 text-sm font-semibold transition duration-150', claim === m.id ? 'border-ink bg-ink text-bg' : 'border-line hover:border-ink-3')}>
+                        <Avatar name={m.name} color={m.color} size={28} /> {m.name}
                       </button>
                     ))}
                   </div>
-                  <p className="mt-1.5 text-xs text-ink-3">The admin added these people already. Pick yours to take over their expenses, or join as someone new below.</p>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-3">The admin added these people already. Pick yours to take over their expenses, or join as someone new below.</p>
                 </div>
               )}
               {!claim && (
-                <Field label="Your name"><Input value={myName} onChange={(e) => setMyName(e.target.value)} placeholder="Neha" maxLength={40} required /></Field>
+                <Field label="Your name"><Input value={myName} onChange={(e) => setMyName(e.target.value)} placeholder="Neha" maxLength={40} required className="h-12 py-0 text-base font-medium" /></Field>
               )}
               {!claim && (
-                <p className="flex items-start gap-2 rounded-xl bg-sea-soft px-3 py-2 text-[13px] text-sea">
-                  <Clock className="mt-0.5 size-4 shrink-0" />
+                <Note icon={<Clock className="size-4" />}>
                   Your join time will be recorded as {fmtDateTime(Date.now())}. You won't be charged for anything the group spent before that unless an admin adds you to it.
-                </p>
+                </Note>
               )}
               {err && <ErrorBox>{err}</ErrorBox>}
-              <Button type="submit" loading={busy} className="w-full" icon={<ArrowRight className="size-4" />}>
+              <Button type="submit" size="lg" loading={busy} className="w-full" icon={<ArrowRight className="size-4" />}>
                 {claim ? `Join as ${placeholders.find((m) => m.id === claim)?.name}` : 'Join trip'}
               </Button>
             </form>
-          </Card>
+          </div>
         )}
       </main>
     </div>

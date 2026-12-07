@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Calculator, Compass, LogIn, MapPinned, Plus, Radio, Sparkles, Ticket, Users } from 'lucide-react';
+import { ArrowRight, Calculator, Compass, LogIn, MapPinned, Plus, Radio, Ticket, TrainFront, Users } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo, ThemeToggle } from '../components/Chrome';
@@ -6,7 +6,7 @@ import { Badge, Button, Card, ErrorBox, errorMessage, Field, Input, Select, Shee
 import { useAuth } from '../lib/auth';
 import { createTrip, myTrips } from '../lib/db';
 import { createDemoTrip } from '../lib/demo';
-import { fmtDate, fromDateInput, toDateInput } from '../lib/meta';
+import { fmtTicketDate, fromDateInput, toDateInput } from '../lib/meta';
 import { CURRENCIES, toMinor } from '../lib/money';
 import type { Trip } from '../lib/types';
 
@@ -50,13 +50,13 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-dvh">
-      <header className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-4">
+    <div className="min-h-dvh overflow-x-clip">
+      <header className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4">
         <Logo />
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
           {user && !user.isAnonymous ? (
-            <Badge tone="good">{user.displayName ?? user.email}</Badge>
+            <Badge tone="good" className="max-w-[45vw] truncate">{user.displayName ?? user.email}</Badge>
           ) : (
             <Button size="sm" variant="ghost" icon={<LogIn className="size-4" />} onClick={() => signInWithGoogle().catch((e) => toast(errorMessage(e), 'bad'))}>
               <span className="hidden sm:inline">Sign in with Google</span><span className="sm:hidden">Sign in</span>
@@ -65,60 +65,67 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-16">
+      <main className="mx-auto max-w-6xl px-4 pb-16">
         {authError && <div className="mb-4"><ErrorBox>{authError}</ErrorBox></div>}
 
         {/* hero */}
-        <section className="grain rise relative overflow-hidden rounded-[28px] border border-line bg-surface px-5 py-10 sm:px-10 sm:py-14">
-          <div className="relative z-10 max-w-xl">
-            <Badge tone="brand"><Sparkles className="size-3" /> Built for group trips</Badge>
-            <h1 className="mt-4 font-display text-[40px] leading-[1.02] font-extrabold tracking-tight sm:text-6xl">
-              Plan the route.<br />Split the bill.<br /><span className="text-brand">Stay friends.</span>
+        <section className="grid items-center gap-x-10 gap-y-10 pt-6 pb-4 sm:pt-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:pb-10">
+          <div className="rise min-w-0">
+            <p className="label flex items-center gap-2"><span className="inline-block h-px w-6 bg-ink-3" aria-hidden /> Group trips, minus the awkward maths</p>
+            <h1 className="mt-4 font-display text-[clamp(40px,13.4vw,92px)] leading-[0.88] font-black tracking-[-0.015em] whitespace-nowrap uppercase lg:text-[clamp(64px,7vw,92px)]">
+              Plan the route.<br />Split the bill.<br />
+              <span className="relative mt-[0.06em] inline-block -rotate-[1.2deg] rounded-[0.08em] bg-brand px-[0.12em] pt-[0.03em] pb-[0.01em] text-brand-ink">Stay friends.</span>
             </h1>
-            <p className="mt-4 max-w-md text-[15px] text-ink-2 sm:text-base">
+            <p className="mt-6 max-w-lg text-base leading-relaxed text-ink-2 sm:text-[17px]">
               One shared plan for every stop, every ride and every rupee. Late joiners only pay for what they were there for, and at the end everyone settles up in the fewest possible payments.
             </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              <Button size="lg" icon={<Plus className="size-5" />} onClick={() => setCreating(true)}>Start a trip</Button>
-              <Button size="lg" variant="secondary" loading={demoBusy} icon={<Compass className="size-5" />} onClick={startDemo}>Try the demo trip</Button>
+            <div className="mt-7 flex flex-wrap gap-2.5">
+              <Button size="lg" className="max-sm:px-4" icon={<Plus className="size-5" strokeWidth={2.5} />} onClick={() => setCreating(true)}>Start a trip</Button>
+              <Button size="lg" variant="secondary" className="max-sm:px-4" loading={demoBusy} icon={<Compass className="size-5" />} onClick={startDemo}>Try the demo trip</Button>
             </div>
             <form onSubmit={join} className="mt-4 flex max-w-sm gap-2">
-              <Input aria-label="Join code" placeholder="Have a code? e.g. K7Q2XP" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} className="font-mono tracking-widest uppercase" />
+              <Input aria-label="Join code" placeholder="Have a code? K7Q2XP" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} className="h-11 py-0 font-mono text-[13px] tracking-[0.14em] uppercase placeholder:tracking-[0.04em]" />
               <Button type="submit" variant="sea" icon={<Ticket className="size-4" />}>Join</Button>
             </form>
           </div>
-          <HeroArt />
+          <HeroPass />
         </section>
 
         {/* my trips */}
-        <section className="mt-10">
-          <h2 className="mb-3 font-display text-xl font-bold">Your trips</h2>
+        <section className="mt-10 sm:mt-14">
+          <div className="mb-4 flex items-end justify-between gap-3 border-b-[1.5px] border-ink pb-2">
+            <h2 className="font-display text-[28px] leading-none font-extrabold">Your trips</h2>
+            {trips && trips.length > 0 && <span className="label">{trips.length} on this device</span>}
+          </div>
           {loadError && <ErrorBox>{loadError}</ErrorBox>}
           {trips === null ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"><div className="skeleton h-28" /><div className="skeleton h-28" /></div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading your trips"><div className="skeleton h-32 rounded-[14px]" /><div className="skeleton h-32 rounded-[14px]" /></div>
           ) : trips.length === 0 ? (
-            <Card className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-sea-soft text-sea"><MapPinned className="size-5" /></div>
+            <div className="flex flex-col items-start gap-4 rounded-[14px] border-2 border-dashed border-line p-5 sm:flex-row sm:items-center">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-brand-ink"><MapPinned className="size-5" /></div>
               <div className="flex-1">
-                <p className="font-semibold">No trips yet</p>
-                <p className="text-sm text-ink-3">Start one and share the link, or open the demo to see a full trip with a late joiner and settlement.</p>
+                <p className="font-display text-xl leading-tight font-extrabold">No trips yet</p>
+                <p className="mt-0.5 text-sm text-ink-3">Start one and share the link, or open the demo to see a full trip with a late joiner and settlement.</p>
               </div>
               <Button variant="secondary" onClick={startDemo} loading={demoBusy}>Open demo</Button>
-            </Card>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {trips.map((t) => (
-                <Link key={t.id} to={`/t/${t.id}`} className="group">
-                  <Card className="h-full p-4 transition group-hover:-translate-y-0.5 group-hover:border-brand/40">
+                <Link key={t.id} to={`/t/${t.id}`} className="group rounded-[14px]">
+                  <Card className="flex h-full flex-col p-4 transition duration-150 group-hover:-translate-y-0.5 group-hover:border-ink">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-display text-lg font-bold leading-tight">{t.name}</p>
+                      <p className="label">{fmtTicketDate(t.startDate)} – {fmtTicketDate(t.endDate)}</p>
                       {t.status === 'closed' ? <Badge tone="warn">Closed</Badge> : t.isDemo ? <Badge tone="sea">Demo</Badge> : <Badge tone="good">Active</Badge>}
                     </div>
-                    <p className="mt-1 text-sm text-ink-2">{t.origin} → {t.destination}</p>
-                    <p className="mt-3 flex items-center gap-3 text-xs text-ink-3">
-                      <span className="flex items-center gap-1"><CalendarDays className="size-3.5" /> {fmtDate(t.startDate)} – {fmtDate(t.endDate)}</span>
-                      <span className="flex items-center gap-1"><Users className="size-3.5" /> {t.memberUids.length}</span>
-                    </p>
+                    <p className="mt-2 font-display text-[26px] leading-[0.95] font-black break-words uppercase">{t.name}</p>
+                    <div className="mt-auto flex items-center gap-2 pt-4 text-sm font-medium text-ink-2">
+                      <span className="truncate">{t.origin}</span>
+                      <span className="flex min-w-6 flex-1 items-center" aria-hidden><span className="h-0 flex-1 border-t-2 border-dotted border-ink-3/60" /><ArrowRight className="size-3.5 text-ink-3" /></span>
+                      <span className="sr-only">to</span>
+                      <span className="truncate">{t.destination}</span>
+                      <span className="label ml-2 flex shrink-0 items-center gap-1"><Users className="size-3.5" /> {t.memberUids.length}</span>
+                    </div>
                   </Card>
                 </Link>
               ))}
@@ -126,22 +133,22 @@ export default function Home() {
           )}
         </section>
 
-        {/* features */}
-        <section className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* how it works */}
+        <section className="mt-12 grid gap-x-6 gap-y-6 sm:mt-16 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { Icon: MapPinned, title: 'Multi-stop routes', body: 'Any number of stops, drag to reorder, a travel mode for every leg, and a live map.' },
             { Icon: Users, title: 'People come and go', body: 'Join mid-trip or leave early. You are only charged for what happened while you were there.' },
             { Icon: Calculator, title: 'Fair to the paisa', body: 'Equal, exact, shares or % splits. Rounding always adds up to the exact total.' },
             { Icon: Radio, title: 'Live for everyone', body: 'Every change syncs instantly to the whole group, even after you go offline for a while.' },
-          ].map(({ Icon, title, body }) => (
-            <Card key={title} className="p-4">
-              <Icon className="size-5 text-brand" />
-              <p className="mt-2 font-semibold">{title}</p>
-              <p className="mt-1 text-sm text-ink-3">{body}</p>
-            </Card>
+          ].map(({ Icon, title, body }, i) => (
+            <div key={title} className="border-t-[1.5px] border-ink pt-3">
+              <div className="flex items-center justify-between"><span className="label">0{i + 1}</span><Icon className="size-[18px] text-ink-3" /></div>
+              <p className="mt-3 font-display text-[22px] leading-none font-extrabold">{title}</p>
+              <p className="mt-2 text-sm leading-relaxed text-ink-3">{body}</p>
+            </div>
           ))}
         </section>
-        <p className="mt-10 text-center text-xs text-ink-3">Built for PromptWars × CodersOfIITP · GDG IIT Patna</p>
+        <p className="label mt-14 text-center">Built for PromptWars × CodersOfIITP · GDG IIT Patna</p>
       </main>
 
       <CreateTripSheet open={creating} onClose={() => setCreating(false)} />
@@ -149,23 +156,48 @@ export default function Home() {
   );
 }
 
-function HeroArt() {
+/** The product in one picture: a boarding pass for the demo trip, with the settlement on its stub. */
+function HeroPass() {
+  const field = (k: string, v: string) => (
+    <div className="min-w-0"><p className="label">{k}</p><p className="num mt-1 truncate font-display text-xl leading-none font-extrabold">{v}</p></div>
+  );
   return (
-    <svg viewBox="0 0 400 300" className="pointer-events-none absolute -right-16 -bottom-6 hidden h-[340px] opacity-90 md:block" aria-hidden>
-      <path d="M40 250 C 120 240, 110 160, 190 150 S 300 90, 360 40" stroke="var(--line)" strokeWidth="5" fill="none" strokeDasharray="2 12" strokeLinecap="round" />
-      {[[40, 250, 'var(--brand)'], [190, 150, 'var(--sea)'], [270, 108, '#a855f7'], [360, 40, 'var(--brand)']].map(([x, y, c], i) => (
-        <g key={i}>
-          <circle cx={x as number} cy={y as number} r="16" fill={c as string} opacity="0.15" />
-          <circle cx={x as number} cy={y as number} r="8" fill={c as string} />
-        </g>
-      ))}
-      <g transform="translate(205 205)">
-        <rect width="150" height="64" rx="14" fill="var(--surface)" stroke="var(--line)" />
-        <circle cx="26" cy="32" r="12" fill="#0ea5e9" /><circle cx="44" cy="32" r="12" fill="#f97316" />
-        <text x="66" y="28" fontSize="11" fill="var(--ink-3)" fontFamily="Inter">Karan pays Aman</text>
-        <text x="66" y="46" fontSize="15" fontWeight="700" fill="var(--ink)" fontFamily="Inter">₹2,416.67</text>
-      </g>
-    </svg>
+    <div className="rise rise-2 relative mx-auto w-full max-w-[440px] select-none lg:mr-0" aria-hidden>
+      {/* second ticket peeking out behind */}
+      <div className="ticket absolute inset-x-3 -top-4 bottom-6 -rotate-[6deg] bg-surface-2" />
+      <div className="ticket relative rotate-[2deg] shadow-pop">
+        <div className="flex items-center justify-between bg-ink px-5 py-2.5 text-bg">
+          <span className="font-mono text-[10.5px] font-semibold tracking-[0.1em] uppercase">Group pass</span>
+          <span className="font-mono text-[10.5px] font-medium tracking-[0.1em] uppercase opacity-70">TS · 0412</span>
+        </div>
+        <div className="px-5 pt-5 pb-5">
+          <div className="flex items-center gap-3">
+            <div><p className="font-display text-[56px] leading-[0.85] font-black sm:text-[64px]">DEL</p><p className="mt-1.5 text-xs font-medium text-ink-2">Delhi</p></div>
+            <div className="flex flex-1 items-center pb-5">
+              <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3" />
+              <span className="mx-1.5 flex size-8 items-center justify-center rounded-full bg-brand text-brand-ink"><TrainFront className="size-4" /></span>
+              <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3" />
+            </div>
+            <div className="text-right"><p className="font-display text-[56px] leading-[0.85] font-black sm:text-[64px]">UDR</p><p className="mt-1.5 text-xs font-medium text-ink-2">Udaipur</p></div>
+          </div>
+          <div className="mt-5 grid grid-cols-4 gap-3 border-t border-dashed border-line pt-4">
+            {field('Date', '03 DEC')}{field('Stops', '5')}{field('People', '4')}{field('Spend', '₹27,300')}
+          </div>
+        </div>
+        <div className="perf-h" />
+        <div className="on-brand flex items-center gap-3 px-5 py-4">
+          <span className="flex shrink-0 -space-x-2">
+            <span className="flex size-9 items-center justify-center rounded-full bg-[#0ea5e9] font-display text-base font-extrabold text-white ring-2 ring-brand">R</span>
+            <span className="flex size-9 items-center justify-center rounded-full bg-[#17181c] font-display text-base font-extrabold text-white ring-2 ring-brand">A</span>
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="label">Settle up · Riya pays Aman</p>
+            <p className="num mt-0.5 font-display text-[32px] leading-none font-black">₹4,266.67</p>
+          </div>
+          <div className="barcode h-10 w-16 shrink-0 text-ink opacity-85 max-[360px]:hidden" />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -209,7 +241,7 @@ function CreateTripSheet({ open, onClose }: { open: boolean; onClose: () => void
 
   return (
     <Sheet open={open} onClose={onClose} title="Start a new trip"
-      footer={<Button form="create-trip" type="submit" loading={busy} className="w-full" icon={<ArrowRight className="size-4" />}>Create trip</Button>}>
+      footer={<Button form="create-trip" type="submit" size="lg" loading={busy} className="w-full" icon={<ArrowRight className="size-4" />}>Create trip</Button>}>
       <form id="create-trip" onSubmit={submit} className="space-y-3.5">
         <Field label="Trip name"><Input placeholder="Rajasthan Trip" value={f.name} onChange={set('name')} required maxLength={60} /></Field>
         <div className="grid grid-cols-2 gap-3">

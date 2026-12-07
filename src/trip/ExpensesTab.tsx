@@ -88,28 +88,28 @@ export default function ExpensesTab() {
   return (
     <div className="rise space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search expenses" className="pl-9" aria-label="Search expenses" />
+        <div className="relative min-w-[200px] flex-1 basis-full sm:basis-0">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-3" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search expenses" className="h-11 pl-10" aria-label="Search expenses" />
         </div>
-        <Select value={cat} onChange={(e) => setCat(e.target.value)} className="!w-auto" aria-label="Category filter">
+        <Select value={cat} onChange={(e) => setCat(e.target.value)} className="h-11 w-auto min-w-0 flex-1 py-0 sm:flex-none" aria-label="Category filter">
           <option value="all">All categories</option>
           {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_META[c].label}</option>)}
         </Select>
-        <Select value={who} onChange={(e) => setWho(e.target.value)} className="!w-auto" aria-label="Person filter">
+        <Select value={who} onChange={(e) => setWho(e.target.value)} className="h-11 w-auto min-w-0 flex-1 py-0 sm:flex-none" aria-label="Person filter">
           <option value="all">Everyone</option>
           {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </Select>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
         {(['all', 'fixed', 'payments'] as const).map((k) => (
-          <button key={k} onClick={() => setKind(k)} className={cx('rounded-full border px-3 py-1 text-xs font-semibold transition', kind === k ? 'border-ink bg-ink text-bg' : 'border-line text-ink-2 hover:bg-surface-2')}>
+          <button key={k} onClick={() => setKind(k)} aria-pressed={kind === k} className={cx('h-10 rounded-full border px-3.5 text-[13px] font-semibold transition duration-150 sm:h-9', kind === k ? 'border-ink bg-ink text-bg' : 'border-line text-ink-2 hover:border-ink-3 hover:text-ink')}>
             {k === 'all' ? 'All' : k === 'fixed' ? 'Fixed / pre-booked' : 'Payments'}
           </button>
         ))}
         <p className="ml-auto text-sm text-ink-3">
-          {plural(filtered.length, 'item')} · <b className="num text-ink">{formatMoney(total, cur)}</b>
-          {whoName && whoShare != null && <> · {whoName}'s share <b className="num text-ink">{formatMoney(whoShare, cur)}</b></>}
+          {plural(filtered.length, 'item')} · <b className="num font-display text-lg font-extrabold text-ink">{formatMoney(total, cur)}</b>
+          {whoName && whoShare != null && <> · {whoName}'s share <b className="num font-display text-lg font-extrabold text-ink">{formatMoney(whoShare, cur)}</b></>}
         </p>
       </div>
 
@@ -119,9 +119,12 @@ export default function ExpensesTab() {
         const dayTotal = list.filter((e) => e.kind !== 'settlement').reduce((a, e) => a + e.amount, 0);
         return (
           <Card key={day} className="p-2 sm:p-3">
-            <div className="flex items-baseline justify-between px-2 pt-1 pb-2">
-              <p className="font-display font-bold">{dayLabel(list[0].date, trip.startDate)} <span className="font-sans text-sm font-normal text-ink-3">· {fmtDate(list[0].date, { weekday: 'short', day: 'numeric', month: 'short' })}</span></p>
-              <p className="num text-sm font-semibold text-ink-2">{formatMoney(dayTotal, cur)}</p>
+            {/* receipt header: day ......... total */}
+            <div className="flex items-baseline gap-2.5 px-2 pt-2 pb-2">
+              <p className="font-display text-[22px] leading-none font-extrabold">{dayLabel(list[0].date, trip.startDate)}</p>
+              <p className="label">{fmtDate(list[0].date, { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+              <span className="leader" aria-hidden />
+              <p className="num font-display text-[19px] leading-none font-extrabold text-ink-2">{formatMoney(dayTotal, cur)}</p>
             </div>
             <ul>
               {list.map((e) => {
@@ -130,19 +133,19 @@ export default function ExpensesTab() {
                   <div key={e.id}>
                     <ExpenseRow e={e} />
                     {iss.length > 0 && (
-                      <div className="mx-2 mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-warn-soft px-2 py-1.5 text-xs text-warn">
+                      <div className="mx-2 mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[10px] bg-warn-soft px-2.5 py-2 text-xs text-warn">
                         <AlertTriangle className="size-3.5 shrink-0" />
                         <span className="min-w-0 flex-1">Includes {iss.map((i) => `${ctx.memberById.get(i.memberId)?.name} (${i.reason === 'not-joined' ? 'had not joined yet' : 'had left'})`).join(', ')}.{!ctx.isAdmin && ' An admin can fix this.'}</span>
                         {ctx.isAdmin && !ctx.closed && (
                           <span className="flex gap-1.5">
-                            <button className="rounded-md bg-surface px-2 py-0.5 font-semibold text-ink" onClick={() => resolve(e, iss.map((i) => i.memberId), 'remove')}>Remove</button>
-                            <button className="rounded-md px-2 py-0.5 font-semibold" onClick={() => resolve(e, iss.map((i) => i.memberId), 'keep')}>Keep</button>
+                            <button className="h-8 rounded-lg bg-surface px-2.5 font-semibold text-ink" onClick={() => resolve(e, iss.map((i) => i.memberId), 'remove')}>Remove</button>
+                            <button className="h-8 rounded-lg px-2.5 font-semibold hover:bg-surface/50" onClick={() => resolve(e, iss.map((i) => i.memberId), 'keep')}>Keep</button>
                           </span>
                         )}
                       </div>
                     )}
                     {(e.overrides?.length ?? 0) > 0 && (
-                      <p className="mx-2 mb-1 text-[11px] text-ink-3"><Badge tone="warn">Admin override</Badge> {e.overrides!.map((o) => ctx.memberById.get(o)?.name).join(', ')} included despite not being on the trip that day</p>
+                      <p className="mx-2 mb-1.5 text-xs leading-relaxed text-ink-3"><Badge tone="warn">Admin override</Badge> {e.overrides!.map((o) => ctx.memberById.get(o)?.name).join(', ')} included despite not being on the trip that day</p>
                     )}
                   </div>
                 );
