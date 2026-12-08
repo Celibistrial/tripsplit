@@ -249,6 +249,8 @@
 .sheet-panel { animation: sheet-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (min-width: 40rem) { .sheet-panel { animation: pop-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; } }
 .fade-in { animation: fade-in 0.2s ease both; }
+/* placeholders that only show up if the wait is long enough to notice */
+.late { animation: fade-in 0.2s ease 0.18s both; }
 
 /* bars grow from their baseline when they first appear */
 @keyframes grow-x { from { transform: scaleX(0); } to { transform: none; } }

@@ -10,7 +10,7 @@ const TripPage = lazy(() => import('./pages/Trip'));
 export default function App() {
   return (
     <ErrorBoundary>
-    <Suspense fallback={<div className="flex min-h-dvh items-center justify-center"><Spinner /></div>}>
+    <Suspense fallback={<div className="late flex min-h-dvh items-center justify-center" aria-busy="true"><Spinner /></div>}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/join/:code?" element={<JoinPage />} />

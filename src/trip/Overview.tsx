@@ -95,7 +95,7 @@ export default function Overview() {
           <Card className="rise rise-3 min-w-0 p-4 sm:p-5">
             <SectionTitle action={<Link to={`/t/${trip.id}/expenses`} className="tlink flex items-center gap-1 text-sm">All <ArrowRight className="size-4" /></Link>}>Latest expenses</SectionTitle>
             {real.length === 0 ? (
-              <EmptyState icon={<Receipt className="size-5" />} title="No expenses yet" body="Add the first one. It takes about five seconds."
+              <EmptyState bare icon={<Receipt className="size-5" />} title="No expenses yet" body="Add the first one. It takes about five seconds."
                 action={!ctx.closed && <Button size="sm" icon={<Plus className="size-4" />} onClick={() => ctx.openExpense()}>Add expense</Button>} />
             ) : (
               <ul className="-mx-2 -mb-1">
@@ -233,7 +233,7 @@ export function ExpenseRow({ e }: { e: Expense }) {
   const tint = isS ? 'var(--sea)' : C.color;
   return (
     <li>
-      <button onClick={() => ctx.openExpense(e)} className="group flex w-full items-center gap-3 rounded-[10px] px-2 py-2.5 text-left transition hover:bg-surface-2/70">
+      <button onClick={() => ctx.openExpense(e)} className="group flex w-full items-center gap-3 rounded-[10px] px-2 py-2.5 text-left transition hover:bg-surface-2/70 active:bg-surface-2">
         <span className="tint flex size-10 shrink-0 items-center justify-center rounded-[10px]" style={{ '--c': tint } as CSSProperties}>
           {isS ? <Wallet className="size-[18px]" /> : <C.Icon className="size-[18px]" />}
         </span>

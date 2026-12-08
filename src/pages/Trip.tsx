@@ -2,9 +2,9 @@ import { ArrowLeft, BarChart3, CloudOff, Home as HomeIcon, Lock, Plus, Receipt, 
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { Logo, ThemeToggle } from '../components/Chrome';
-import { Badge, Button, cx, ErrorBox, Spinner } from '../components/ui';
+import { Badge, Button, Card, cx, ErrorBox } from '../components/ui';
 import { useAuth } from '../lib/auth';
-import { fmtTicketDate } from '../lib/meta';
+import { fmtTicketDate, plural } from '../lib/meta';
 import { useTrip } from '../lib/useTrip';
 import type { Expense } from '../lib/types';
 import { TripContext, type ExpensePreset, type TripCtx } from '../trip/context';
@@ -58,10 +58,17 @@ export default function TripPage() {
   if (!ready || (!data.trip && !data.error) || (data.loading && !data.error)) return <TripSkeleton />;
   if (data.error && !data.trip) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16">
+      <div className="mx-auto max-w-md px-4 py-10 sm:py-16">
         <Logo />
-        <div className="mt-8"><ErrorBox>{data.error}</ErrorBox></div>
-        <Link to="/" className="tlink mt-5 inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="size-4" /> Back home</Link>
+        <Card className="rise mt-8 p-5 sm:p-6">
+          <h1 className="font-display text-[28px] leading-none font-extrabold">This trip can’t be opened</h1>
+          <p className="mt-2 text-sm text-ink-3">The link may be mistyped, or the trip was deleted. If a friend invited you, ask them for the join code.</p>
+          <div className="mt-4"><ErrorBox>{data.error}</ErrorBox></div>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Link to="/" className="tlink inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="size-4" /> Back home</Link>
+            <Link to="/join" className="tlink inline-flex items-center gap-1.5 text-sm">Enter a join code</Link>
+          </div>
+        </Card>
       </div>
     );
   }
@@ -80,7 +87,7 @@ export default function TripPage() {
   const tabLink = (to: string) => `/t/${trip.id}${to ? `/${to}` : ''}`;
   const dockTab = ({ to, label, Icon }: typeof TABS[number]) => (
     <NavLink key={label} to={tabLink(to)} end={to === ''} className={({ isActive }) => cx(
-      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] py-2 outline-[#ffc530] text-[10px] leading-none font-semibold tracking-wide transition max-[359px]:text-[9px] max-[359px]:tracking-normal',
+      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] py-2 outline-[#ffc530] text-[10px] leading-none font-semibold tracking-wide transition active:scale-[0.96] max-[359px]:text-[9px] max-[359px]:tracking-normal',
       isActive ? 'text-[#ffc530]' : 'text-[#f4f0e7]/65 active:text-[#f4f0e7]',
     )}>
       <Icon className="size-5" /> {label}
@@ -110,9 +117,9 @@ export default function TripPage() {
             <p className="label flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>{fmtTicketDate(trip.startDate)} – {fmtTicketDate(trip.endDate, true)}</span>
               <span aria-hidden className="text-line-strong/40">/</span>
-              <span>{data.stops.length} stops</span>
+              <span>{plural(data.stops.length, 'stop')}</span>
               <span aria-hidden className="text-line-strong/40">/</span>
-              <span>{data.members.length} people</span>
+              <span>{plural(data.members.length, 'person', 'people')}</span>
               <span aria-hidden className="text-line-strong/40">/</span>
               <span>{trip.currency}</span>
             </p>
@@ -142,7 +149,7 @@ export default function TripPage() {
             )}
           </nav>
 
-          <Suspense fallback={<div className="flex justify-center py-16"><Spinner /></div>}>
+          <Suspense fallback={<TabSkeleton />}>
             <Routes>
               <Route index element={<Overview />} />
               <Route path="route" element={<RouteTab />} />
@@ -197,6 +204,17 @@ function SyncPill({ online, pending }: { online: boolean; pending: boolean }) {
       {pending ? <CloudOff className="size-3.5 animate-pulse" /> : <span className="live-dot text-good" />}
       <span className="max-sm:sr-only">{pending ? 'Syncing…' : 'Live'}</span>
     </span>
+  );
+}
+
+/** Shown while a tab's code loads. It waits a beat before appearing, so a fast load shows nothing at all. */
+function TabSkeleton() {
+  return (
+    <div className="late space-y-4 sm:space-y-5" aria-busy="true" aria-label="Loading">
+      <div className="skeleton h-[72px] rounded-[14px]" />
+      <div className="skeleton h-44 rounded-[14px]" />
+      <div className="skeleton h-64 rounded-[14px]" />
+    </div>
   );
 }
 

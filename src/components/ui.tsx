@@ -168,12 +168,13 @@ export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={cx('size-5 animate-spin text-ink-3', className)} />;
 }
 
-export function EmptyState({ icon, title, body, action }: { icon: ReactNode; title: string; body?: ReactNode; action?: ReactNode }) {
+/** `bare` drops the dashed outline, for an empty state that already sits inside a card */
+export function EmptyState({ icon, title, body, action, bare }: { icon: ReactNode; title: string; body?: ReactNode; action?: ReactNode; bare?: boolean }) {
   return (
-    <div className="flex flex-col items-center rounded-[14px] border-2 border-dashed border-line px-6 py-10 text-center">
+    <div className={cx('flex flex-col items-center text-center', bare ? 'px-2 pt-4 pb-5' : 'rounded-[14px] border-2 border-dashed border-line px-6 py-10')}>
       <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-brand text-brand-ink">{icon}</div>
       <p className="font-display text-xl font-extrabold">{title}</p>
-      {body && <p className="mt-1 max-w-sm text-sm text-ink-3">{body}</p>}
+      {body && <p className="mt-1 max-w-sm text-sm text-pretty text-ink-3">{body}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

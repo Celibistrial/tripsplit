@@ -43,7 +43,7 @@ export default function PeopleTab({ onInvite }: { onInvite: () => void }) {
 
       <Card className="p-2 sm:p-3">
         <SectionTitle className="mb-1 px-2 pt-2" action={isAdmin && <Button size="sm" variant="ghost" icon={<Settings className="size-4" />} onClick={() => setSettings(true)}>Trip settings</Button>}>
-          {members.length} people
+          {members.length} {members.length === 1 ? 'person' : 'people'}
         </SectionTitle>
         <ul className="divide-y divide-dashed divide-line">
           {members.map((m) => {
@@ -85,16 +85,16 @@ export default function PeopleTab({ onInvite }: { onInvite: () => void }) {
 
       <Card className="p-4 sm:p-5">
         <p className="font-display text-[22px] leading-none font-extrabold">How joining and leaving works</p>
-        <ol className="mt-3 grid gap-x-8 gap-y-2.5 text-sm leading-snug text-ink-2 sm:grid-cols-2">
+        <ul className="mt-3 grid gap-x-8 gap-y-2.5 text-sm leading-snug text-ink-2 sm:grid-cols-2">
           {[
             <>New expenses only include people who were on the trip at the expense's date and time.</>,
             <>People marked as left are not charged for anything after they leave.</>,
             <>Admins can still include someone in an earlier expense on purpose. It's shown as an <Badge tone="warn">Admin override</Badge>.</>,
             <>Friends who aren't on the app can be added by an admin. When they open the invite link they can claim their spot.</>,
           ].map((t, i) => (
-            <li key={i} className="flex gap-3"><span className="label mt-0.5 shrink-0">0{i + 1}</span><span>{t}</span></li>
+            <li key={i} className="flex gap-3"><span className="mt-[9px] h-0 w-3 shrink-0 border-t-2 border-dotted border-ink-3" aria-hidden /><span>{t}</span></li>
           ))}
-        </ol>
+        </ul>
       </Card>
 
       {editing && <MemberSheet m={editing} onClose={() => setEditing(null)} expenses={expenses} usedInExpenses={expenses.some((e) => e.paidBy === editing.id || e.participants.includes(editing.id))} />}
