@@ -45,8 +45,11 @@ export default function Overview() {
               <p className="num mt-1.5 font-display text-[46px] leading-none font-black tracking-[-0.01em] sm:text-[52px]">
                 {mine.net === 0 ? 'All square' : formatMoney(mine.net, cur, { sign: true })}
               </p>
-              <p className="mt-2 text-[13px] leading-snug font-medium text-ink-2">
-                {mine.net > 0 ? 'the group owes you' : mine.net < 0 ? 'you owe the group' : 'nothing owed either way'} · you paid {formatMoney(mine.paid, cur)}, your share {formatMoney(mine.consumed, cur)}
+              <p className="mt-2 text-[15px] leading-snug font-semibold">
+                {mine.net > 0 ? 'The group owes you' : mine.net < 0 ? 'You owe the group' : 'Nothing owed either way'}
+              </p>
+              <p className="mt-0.5 text-[13px] leading-snug font-medium text-ink-2">
+                You paid {formatMoney(mine.paid, cur)}, your share {formatMoney(mine.consumed, cur)}
               </p>
             </>
           ) : <p className="mt-2 text-sm text-ink-3">—</p>}
@@ -192,27 +195,27 @@ function LiveBalances() {
       <SectionTitle action={idx == null
         ? <Badge tone="good"><span className="live-dot" /> Live</Badge>
         : <Badge tone="brand">End of Day {idx + 1}</Badge>}>Balances</SectionTitle>
-      <ul className="space-y-3">
+      <ul className="space-y-3.5 sm:space-y-3">
         {sorted.map((m) => {
           const n = bal[m.id]?.net ?? 0;
           const w = (Math.abs(n) / max) * 50;
           const gone = m.leftAt != null && m.leftAt <= (asOf ?? Date.now());
           const notYet = m.joinedAt > (asOf ?? Date.now());
           return (
-            <li key={m.id} className="flex items-center gap-3">
-              <Avatar name={m.name} color={m.color} size={34} dim={notYet} />
-              <div className="w-[84px] min-w-0 sm:w-32">
+            <li key={m.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 sm:flex">
+              <span className="row-span-2 flex self-start"><Avatar name={m.name} color={m.color} size={34} dim={notYet} /></span>
+              <div className="min-w-0 sm:w-32">
                 <p className="truncate text-[15px] leading-tight font-semibold">{m.name}</p>
                 <p className="mt-0.5 truncate text-xs text-ink-3">{notYet ? `joins ${fmtDate(m.joinedAt)}` : gone ? 'left the trip' : n > 0 ? 'gets back' : n < 0 ? 'owes' : 'settled'}</p>
               </div>
-              <div className="relative hidden h-7 min-w-0 flex-1 min-[360px]:block" aria-hidden>
+              <div className="relative col-span-2 col-start-2 row-start-2 mt-0.5 h-3 min-w-0 sm:mt-0 sm:h-7 sm:flex-1" aria-hidden>
                 <div className="absolute inset-y-0 left-1/2 w-px bg-ink-3/50" />
                 <div
-                  className={cx('absolute inset-y-[7px] transition-all duration-300', n >= 0 ? 'grow-x left-1/2 rounded-r-[4px] bg-good' : 'grow-x-r right-1/2 rounded-l-[4px] bg-bad')}
+                  className={cx('absolute inset-y-[3px] transition-all duration-300 sm:inset-y-[7px]', n >= 0 ? 'grow-x left-1/2 rounded-r-[4px] bg-good' : 'grow-x-r right-1/2 rounded-l-[4px] bg-bad')}
                   style={{ width: `${w}%` }}
                 />
               </div>
-              <p className={cx('num ml-auto w-[104px] shrink-0 text-right font-display text-[19px] leading-none font-extrabold min-[360px]:ml-0', n > 0 ? 'text-good' : n < 0 ? 'text-bad' : 'text-ink-3')}>{formatMoney(n, cur, { sign: true })}</p>
+              <p className={cx('num col-start-3 row-start-1 shrink-0 text-right font-display text-[19px] leading-none font-extrabold sm:w-[104px]', n > 0 ? 'text-good' : n < 0 ? 'text-bad' : 'text-ink-3')}>{formatMoney(n, cur, { sign: true })}</p>
             </li>
           );
         })}
