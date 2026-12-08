@@ -89,6 +89,17 @@ export default function RouteTab() {
     });
   };
 
+  // A new trip's origin and destination arrive without coordinates; put them on the map once, quietly.
+  useEffect(() => {
+    if (!stops.length) return;
+    const missing = stops.filter((s) => s.lat == null || s.lng == null);
+    if (!missing.length) return;
+    const key = `tripsplit:located:${trip.id}`;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { /* storage blocked: still try once per mount */ }
+    missing.forEach((s) => locateInBackground(s.id, s.name));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip.id, stops.length]);
+
   const moveTo = async (from: number, to: number) => {
     if (from === to || to < 0 || to >= stops.length) return;
     const list = arrayMove(stops, from, to);

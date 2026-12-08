@@ -257,7 +257,7 @@ function ExpenseFormBody({ open, expense, preset, onClose }: Props) {
         {!isSettlement && (
           <div className="space-y-2.5">
             <Field label="What was it for?">
-              <Input placeholder="Dinner at Chokhi Dhani" value={f.title} onChange={(e) => onTitle(e.target.value)} maxLength={80} />
+              <Input placeholder="Dinner, cab, tickets…" value={f.title} onChange={(e) => onTitle(e.target.value)} maxLength={80} />
             </Field>
             <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6" role="group" aria-label="Category">
               {CATEGORIES.map((c) => {

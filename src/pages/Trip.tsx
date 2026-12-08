@@ -111,7 +111,7 @@ export default function TripPage() {
           </div>
         </header>
 
-        <div className="mx-auto max-w-6xl px-4">
+        <main className="mx-auto max-w-6xl px-4">
           {/* trip title */}
           <div className="rise pt-5 pb-4 sm:pt-8 sm:pb-6">
             <p className="label flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -159,7 +159,7 @@ export default function TripPage() {
               <Route path="*" element={<Navigate to={`/t/${trip.id}`} replace />} />
             </Routes>
           </Suspense>
-        </div>
+        </main>
 
         {/* mobile dock: tabs with the add button in the middle, in thumb reach */}
         <nav className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-bg via-bg/85 to-transparent px-3 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">

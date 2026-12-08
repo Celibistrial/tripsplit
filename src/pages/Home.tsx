@@ -294,7 +294,7 @@ function CreateTripSheet({ open, onClose }: { open: boolean; onClose: () => void
     <Sheet open={open} onClose={onClose} title="Start a new trip"
       footer={<Button form="create-trip" type="submit" size="lg" loading={busy} className="w-full" icon={<ArrowRight className="size-4" />}>Create trip</Button>}>
       <form id="create-trip" onSubmit={submit} className="space-y-3.5">
-        <Field label="Trip name"><Input placeholder="Rajasthan Trip" value={f.name} onChange={set('name')} required maxLength={60} /></Field>
+        <Field label="Trip name"><Input placeholder="Goa with the college gang" value={f.name} onChange={set('name')} required maxLength={60} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Origin"><Input placeholder="Delhi" value={f.origin} onChange={set('origin')} required maxLength={60} /></Field>
           <Field label="Destination"><Input placeholder="Udaipur" value={f.destination} onChange={set('destination')} required maxLength={60} /></Field>
