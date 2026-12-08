@@ -1,7 +1,7 @@
 import { ArrowRight, Check, Copy, HandCoins, MessageCircle, PartyPopper, Smartphone } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Avatar, Badge, Button, Card, EmptyState, SectionTitle, Sheet, cx, errorMessage, useToast } from '../components/ui';
+import { Avatar, Badge, Button, Card, SectionTitle, Sheet, cx, errorMessage, useToast } from '../components/ui';
 import { addExpense } from '../lib/db';
 import { formatMoney, fromMinor } from '../lib/money';
 import { computeBalances, settle, type Transfer } from '../lib/settle';
@@ -68,14 +68,11 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
 
   const shown = compact ? transfers.slice(0, 4) : transfers;
 
+  // nothing to pay is good news in one line, not a second empty box under the report
   const body = transfers.length === 0 ? (
-    compact ? (
-      <div className="flex items-center gap-3 rounded-[10px] bg-good-soft px-4 py-3 text-sm font-semibold text-good">
-        <PartyPopper className="size-5 shrink-0" /> All square! Nobody owes anybody.
-      </div>
-    ) : (
-      <EmptyState icon={<PartyPopper className="size-6" />} title="All square!" body="Every balance is zero — nobody owes anybody anything." />
-    )
+    <div className="flex items-center gap-3 rounded-[10px] bg-good-soft px-4 py-3 text-sm font-semibold text-good">
+      <PartyPopper className="size-5 shrink-0" /> <span>All square! Nobody owes anybody.{!compact && <span className="font-medium"> Every balance is zero.</span>}</span>
+    </div>
   ) : (
     <ul className="divide-y divide-dashed divide-line">
       {shown.map((t, i) => {
@@ -87,7 +84,7 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
           : null;
         return (
           <li key={`${t.from}-${t.to}-${i}`} className={cx('flex items-center gap-x-3 gap-y-2 py-3 first:pt-1 last:pb-1', compact ? 'max-[380px]:flex-wrap' : 'max-sm:flex-wrap')}>
-            <div className="flex min-w-0 flex-1 items-center gap-2.5 max-[380px]:basis-full">
+            <div className={cx('flex min-w-0 flex-1 items-center gap-2.5', compact ? 'max-[380px]:basis-full' : 'max-sm:basis-full')}>
               <span className="flex shrink-0 -space-x-2">
                 <Avatar name={from?.name ?? '?'} color={from?.color ?? '#888'} size={compact ? 28 : 32} ring />
                 <Avatar name={to?.name ?? '?'} color={to?.color ?? '#888'} size={compact ? 28 : 32} ring />
@@ -120,14 +117,14 @@ export default function SettlementPanel({ compact }: { compact?: boolean }) {
       <SectionTitle
         action={transfers.length > 0 && !compact ? (
           <div className="no-print flex gap-1">
-            <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={copy}>Copy</Button>
+            <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={copy}><span className="max-[359px]:sr-only">Copy</span></Button>
             <a
               href={`https://wa.me/?text=${encodeURIComponent(planText)}`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13.5px] font-semibold text-good hover:bg-good-soft"
             >
-              <MessageCircle className="size-4" /> WhatsApp
+              <MessageCircle className="size-4" /> <span className="max-[359px]:sr-only">WhatsApp</span>
             </a>
           </div>
         ) : compact && transfers.length > 0 ? <Badge>{transfers.length} payment{transfers.length === 1 ? '' : 's'}</Badge> : undefined}

@@ -1,12 +1,12 @@
 import { BarChart3, CalendarDays, Download, Lock, Printer, Receipt, Trophy, Unlock, Users, Wallet } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Area, Bar, CartesianGrid, Cell, ComposedChart, LabelList, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { Avatar, Badge, Button, Card, EmptyState, SectionTitle, Sheet, cx, errorMessage, useToast } from '../components/ui';
 import { setTripStatus } from '../lib/db';
 import { CATEGORY_META, fmtDate, fmtDateTime, tripDay } from '../lib/meta';
-import { formatMoney, fromMinor } from '../lib/money';
+import { decimalsOf, formatMoney, fromMinor } from '../lib/money';
 import { analyse, dayKey } from '../lib/settle';
 import { computeShares } from '../lib/split';
 import type { Category } from '../lib/types';
@@ -47,14 +47,14 @@ export default function ReportTab() {
     const endT = Math.max(trip.endDate, ...(times.length ? times : [trip.endDate]));
     const start = new Date(startT); start.setHours(12, 0, 0, 0);
     const end = new Date(endT); end.setHours(12, 0, 0, 0);
-    const rows: { key: string; label: string; short: string; amount: number; cumulative: number }[] = [];
+    const rows: { key: string; label: string; short: string; date: string; amount: number; cumulative: number }[] = [];
     let cum = 0;
     for (let d = new Date(start), i = 0; d <= end && i < 366; d.setDate(d.getDate() + 1), i++) {
       const k = dayKey(d.getTime());
       const amt = a.byDay[k] ?? 0;
       cum += amt;
       const n = tripDay(d.getTime(), trip.startDate);
-      rows.push({ key: k, label: `Day ${n} · ${fmtDate(d.getTime())}`, short: n >= 1 ? `D${n}` : fmtDate(d.getTime()), amount: amt, cumulative: cum });
+      rows.push({ key: k, label: `Day ${n} · ${fmtDate(d.getTime())}`, short: n >= 1 ? `D${n}` : 'Pre', date: fmtDate(d.getTime()), amount: amt, cumulative: cum });
     }
     return rows;
   }, [real, a, trip.startDate, trip.endDate]);
@@ -65,6 +65,10 @@ export default function ReportTab() {
   }), [members, a]);
 
   const days = dayData.length;
+  // chart helpers: round axis steps, the one bar worth a label, the widest bar in the people chart
+  const dayTicks = useMemo(() => niceTicks(Math.max(...dayData.map((d) => d.cumulative), 0), 10 ** decimalsOf(cur)), [dayData, cur]);
+  const peakDay = dayData.reduce((best, d, i) => (d.amount > (dayData[best]?.amount ?? 0) ? i : best), 0);
+  const personMax = Math.max(1, ...personData.flatMap((p) => [p.paid, p.consumed]));
   const topCat = categoryData[0];
   const avg = members.length ? a.total / members.length : 0;
   const biggest = real.reduce<typeof real[number] | null>((best, e) => (!best || e.amount > best.amount ? e : best), null);
@@ -134,10 +138,11 @@ export default function ReportTab() {
   };
 
   const axis = { fill: colors.ink3, fontSize: 11, fontFamily: 'Archivo, sans-serif' };
+  const figure = { fill: colors.ink, fontSize: 14, fontWeight: 800, fontFamily: 'Archivo, sans-serif', fontStretch: '74%' } as const;
   // series colours: marigold = what was spent / consumed, ink = what was paid / the running total
   const cSpend = colors.brand, cInk = colors.ink;
   const LegendKey = ({ items }: { items: { color: string; label: string; line?: boolean }[] }) => (
-    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
+    <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
       {items.map((it) => (
         <span key={it.label} className="flex items-center gap-1.5">
           <span className={it.line ? 'h-0.5 w-4 rounded-full' : 'size-2.5 rounded-[3px]'} style={{ background: it.color }} />{it.label}
@@ -198,7 +203,7 @@ export default function ReportTab() {
           <Card className="p-4 sm:p-5">
             <SectionTitle>Who paid vs. who consumed</SectionTitle>
             <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-              <table className="w-full text-sm">
+              <table className="w-full text-sm max-[359px]:text-[13px]">
                 <thead>
                   <tr className="border-b border-ink text-left">
                     <th className="label py-2 pr-2 font-medium">Person</th>
@@ -215,8 +220,8 @@ export default function ReportTab() {
                       <tr key={p.id} className="border-b border-dashed border-line">
                         <td className="py-3">
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <Avatar name={p.name} color={p.color} size={28} dim={m?.leftAt != null} />
-                            <span className="truncate text-[15px] font-semibold">{p.name}</span>
+                            <span className="flex max-[359px]:hidden"><Avatar name={p.name} color={p.color} size={28} dim={m?.leftAt != null} /></span>
+                            <span className="truncate text-[15px] font-semibold max-[359px]:text-sm">{p.name}</span>
                             {m?.leftAt != null && <Badge className="hidden sm:inline-flex">left</Badge>}
                           </div>
                         </td>
@@ -226,7 +231,7 @@ export default function ReportTab() {
                           {p.sent || p.received ? <>{p.sent ? `sent ${money(p.sent)}` : ''}{p.sent && p.received ? ' · ' : ''}{p.received ? `got ${money(p.received)}` : ''}</> : '—'}
                         </td>
                         <td className={cx('py-3 pl-2 text-right', p.net > 0 ? 'text-good' : p.net < 0 ? 'text-bad' : 'text-ink-3')}>
-                          {p.net === 0 ? <span className="font-semibold">settled</span> : <><span className="hidden text-xs font-medium sm:inline">{p.net > 0 ? 'gets ' : 'owes '}</span><span className="font-display text-[18px] leading-none font-extrabold">{money(p.net, true)}</span></>}
+                          {p.net === 0 ? <span className="font-semibold">settled</span> : <><span className="hidden text-xs font-medium sm:inline">{p.net > 0 ? 'gets ' : 'owes '}</span><span className="font-display text-[18px] leading-none font-extrabold max-[359px]:text-[15px]">{money(p.net, true)}</span></>}
                         </td>
                       </tr>
                     );
@@ -283,44 +288,79 @@ export default function ReportTab() {
               </div>
             </Card>
 
-            {/* paid vs consumed */}
-            <Card className="p-4 sm:p-5">
-              <SectionTitle>Paid vs. consumed</SectionTitle>
-              <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={personData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barGap={2} barCategoryGap="28%">
-                    <CartesianGrid vertical={false} stroke={colors.line} />
-                    <XAxis dataKey="name" tick={axis} tickLine={false} axisLine={{ stroke: colors.ink3 }} interval={0} />
-                    <YAxis tick={axis} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => compact(v)} />
-                    <Tooltip cursor={{ fill: colors.surface2, opacity: 0.55 }} content={(p) => <Tip {...(p as TipProps)} />} />
-                    <Bar dataKey="paid" name="Paid" radius={[4, 4, 0, 0]} maxBarSize={22} fill={cInk} isAnimationActive={false} />
-                    <Bar dataKey="consumed" name="Consumed" radius={[4, 4, 0, 0]} maxBarSize={22} fill={cSpend} isAnimationActive={false} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+            {/* paid vs consumed: two bars a person on one shared scale */}
+            <Card className="flex flex-col p-4 sm:p-5">
+              <SectionTitle className="mb-2">Paid vs. consumed</SectionTitle>
               <LegendKey items={[{ color: cInk, label: 'Paid' }, { color: cSpend, label: 'Consumed (their share)' }]} />
+              <ul className="mt-4 flex flex-1 flex-col justify-around gap-4">
+                {personData.map((p) => (
+                  <li key={p.id} className="flex items-start gap-3">
+                    <Avatar name={p.name} color={p.color} size={28} dim={memberById.get(p.id)?.leftAt != null} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] leading-none font-semibold">{p.name}</p>
+                      {([['Paid', p.paid, 'bg-ink'], ['Consumed', p.consumed, 'bg-brand']] as const).map(([k, v, fill]) => (
+                        <div key={k} className={cx('flex items-center gap-2.5', k === 'Paid' ? 'mt-2' : 'mt-1')}>
+                          <div className="h-3 min-w-0 flex-1" aria-hidden>
+                            <div className={cx('grow-x h-full min-w-[3px] rounded-r-[4px]', fill, v === 0 && 'opacity-30')} style={{ width: `${(v / personMax) * 100}%` }} />
+                          </div>
+                          <span className="num w-[76px] shrink-0 text-right text-[13px] leading-none text-ink-2"><span className="sr-only">{k} </span>{money(v)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </Card>
           </div>
 
           {/* day-wise trend */}
           <Card className="p-4 sm:p-5">
-            <SectionTitle action={<Badge tone="neutral">{days} day{days === 1 ? '' : 's'}</Badge>}>Day-by-day spending</SectionTitle>
-            <div className="h-64">
+            <SectionTitle className="mb-2" action={<Badge tone="neutral">{days} day{days === 1 ? '' : 's'}</Badge>}>Day-by-day spending</SectionTitle>
+            <LegendKey items={[{ color: cSpend, label: 'Spent that day' }, { color: cInk, label: 'Running total', line: true }]} />
+            <div className="mt-3 h-64 sm:h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={dayData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <ComposedChart data={dayData} margin={{ top: 22, right: 14, left: 0, bottom: 0 }} barCategoryGap="22%">
                   <CartesianGrid vertical={false} stroke={colors.line} />
-                  <XAxis dataKey="short" tick={axis} tickLine={false} axisLine={{ stroke: colors.ink3 }} minTickGap={8} />
-                  <YAxis tick={axis} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => compact(v)} />
+                  <XAxis dataKey="short" tickLine={false} axisLine={{ stroke: colors.ink3 }} minTickGap={6} height={38}
+                    tick={(props) => {
+                      const t = props as { x: number; y: number; payload: { value: string; index: number } };
+                      return (
+                        <g transform={`translate(${t.x},${t.y})`}>
+                          {/* "D1" on phones and long trips, "Day 1" where there is room */}
+                          <text className={days > 8 ? undefined : 'sm:hidden'} textAnchor="middle" y={11} fill={colors.ink2} fontSize={11} fontWeight={600} fontFamily="Archivo, sans-serif">{t.payload.value}</text>
+                          {days <= 8 && <text className="max-sm:hidden" textAnchor="middle" y={11} fill={colors.ink2} fontSize={11} fontWeight={600} fontFamily="Archivo, sans-serif">{String(t.payload.value).replace(/^D(?=\d)/, 'Day ')}</text>}
+                          <text className={days > 5 ? 'max-[359px]:hidden' : undefined} textAnchor="middle" y={25} fill={colors.ink3} fontSize={10} fontFamily="Archivo, sans-serif">{dayData[t.payload.index]?.date}</text>
+                        </g>
+                      );
+                    }} />
+                  <YAxis tick={axis} tickLine={false} axisLine={false} width={50} ticks={dayTicks} domain={[0, dayTicks[dayTicks.length - 1]]} tickFormatter={(v: number) => compact(v)} />
                   <Tooltip cursor={{ fill: colors.surface2, opacity: 0.55 }} content={(p) => {
                     const tp = p as TipProps & { payload?: ReadonlyArray<{ payload?: { label?: string } }> };
                     return <Tip {...tp} label={tp.payload?.[0]?.payload?.label} />;
                   }} />
-                  <Bar dataKey="amount" name="Spent that day" fill={cSpend} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="cumulative" name="Running total" stroke={cInk} strokeWidth={2} dot={{ r: 4, fill: cInk, stroke: colors.surface, strokeWidth: 2 }} activeDot={{ r: 5, fill: cInk, stroke: colors.surface, strokeWidth: 2 }} isAnimationActive={false} />
+                  <Area type="linear" dataKey="cumulative" stroke="none" fill={cInk} fillOpacity={0.06} tooltipType="none" activeDot={false} isAnimationActive={false} />
+                  <Bar dataKey="amount" name="Spent that day" fill={cSpend} radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false}>
+                    {/* only the biggest day is labelled; the tooltip and the table carry the rest */}
+                    <LabelList dataKey="amount" content={(l) => {
+                      const { x, y, width, index, value } = l as { x?: number; y?: number; width?: number; index?: number; value?: number };
+                      if (index !== peakDay || !value || x == null || y == null || (width ?? 0) < 40) return null;
+                      const cx0 = x + (width ?? 0) / 2;
+                      // keep clear of the running-total line when the peak is the first day
+                      const above = dayData[peakDay].cumulative > dayData[peakDay].amount;
+                      return <text x={cx0} y={above ? y - 7 : y + 24} textAnchor="middle" {...figure} fill={above ? colors.ink : '#17181c'} fontSize={13}>{money(value)}</text>;
+                    }} />
+                  </Bar>
+                  <Line type="linear" dataKey="cumulative" name="Running total" stroke={cInk} strokeWidth={2} isAnimationActive={false}
+                    dot={{ r: 4, fill: cInk, stroke: colors.surface, strokeWidth: 2 }} activeDot={{ r: 5, fill: cInk, stroke: colors.surface, strokeWidth: 2 }}
+                    label={(props) => {
+                      const l = props as { x?: number; y?: number; index?: number; value?: number };
+                      return l.index === dayData.length - 1 && l.x != null && l.y != null
+                        ? <text key="end" x={Number(l.x) + 4} y={Number(l.y) - 11} textAnchor="end" {...figure}>{money(Number(l.value ?? 0))}</text>
+                        : <g key={l.index} />;
+                    }} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
-            <LegendKey items={[{ color: cSpend, label: 'Spent that day' }, { color: cInk, label: 'Running total', line: true }]} />
             {/* the same numbers as a table, for screen readers */}
             <div className="sr-only">
               <table>
@@ -373,4 +413,14 @@ function Kpi({ icon, label, value, sub }: { icon: ReactNode; label: string; valu
       {sub && <div className="mt-1.5 truncate text-xs text-ink-3" title={sub}>{sub}</div>}
     </div>
   );
+}
+
+/** Round axis steps (1, 2, 2.5 or 5 × a power of ten, in whole currency units) that cover max. */
+function niceTicks(maxMinor: number, unit: number): number[] {
+  const max = Math.max(1, maxMinor / unit);
+  const raw = max / 4;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((x) => x >= raw) ?? raw;
+  const n = Math.max(1, Math.ceil(max / step));
+  return Array.from({ length: n + 1 }, (_, i) => Math.round(i * step * unit));
 }
