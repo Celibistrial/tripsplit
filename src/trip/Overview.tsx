@@ -1,5 +1,5 @@
 import { ArrowRight, Clock3, History, Plus, Receipt, Wallet } from 'lucide-react';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar, Badge, Button, Card, cx, EmptyState, SectionTitle } from '../components/ui';
 import { CATEGORY_META, dayLabel, fmtDate, fmtDateTime, legMode, MODE_META, plural, stopCode, timeAgo } from '../lib/meta';
@@ -26,6 +26,13 @@ export default function Overview() {
   const total = real.reduce((a, e) => a + e.amount, 0);
   const mine = me ? balances[me.id] : null;
   const where = useWhere(stops);
+  const now = Date.now();
+  // on a phone the strip scrolls sideways: start it at the stop (or leg) the group is on
+  const strip = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = strip.current, at = el?.querySelector<HTMLElement>('[data-now]');
+    if (el && at) el.scrollLeft = Math.max(0, at.offsetLeft - el.offsetLeft - 16);
+  }, [stops.length]);
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -63,24 +70,30 @@ export default function Overview() {
       {/* itinerary strip */}
       <Card className="rise rise-1 min-w-0 overflow-hidden p-4 sm:p-5">
         <SectionTitle action={<Link to={`/t/${trip.id}/route`} className="tlink flex items-center gap-1 text-sm">Edit route <ArrowRight className="size-4" /></Link>}>Route</SectionTitle>
-        <ol className="no-scrollbar -mx-4 flex items-start overflow-x-auto px-4 pt-1 sm:-mx-5 sm:px-5">
+        {/* the line doubles as progress: solid where the group has been, marigold on the leg they are on now */}
+        <ol ref={strip} className="no-scrollbar -mx-4 flex items-start overflow-x-auto px-4 pt-1 sm:-mx-5 sm:px-5">
           {stops.map((s, i) => {
             const next = stops[i + 1];
             const lm = next ? legMode(legs, s, next) : undefined;
             const M = MODE_META[lm ?? 'car'];
             const here = where.current?.id === s.id;
+            const done = next?.arrival != null && next.arrival <= now;
+            const moving = !!next && !done && s.departure != null && s.departure <= now;
+            const rule = (solid: boolean) => cx('h-0 flex-1 border-t-2', solid ? 'border-solid border-ink' : 'border-dotted border-ink-3/60');
             return (
-              <li key={s.id} className={cx('flex items-start', next ? 'min-w-[124px] flex-1' : 'shrink-0')}>
+              <li key={s.id} data-now={here || moving || undefined} className={cx('flex items-start', next ? 'min-w-[124px] flex-1' : 'shrink-0')}>
                 <div className="shrink-0">
                   <p className="label">{String(i + 1).padStart(2, '0')}</p>
                   <p className={cx('mt-1 font-display text-[28px] leading-none font-black', here && '-mx-1.5 rounded-md bg-brand px-1.5 text-brand-ink')}>{stopCode(s.name)}</p>
                   <p className="mt-1.5 max-w-[92px] truncate text-xs font-medium text-ink-2" title={s.name}>{s.name}</p>
                 </div>
                 {next && (
-                  <div className={cx('mt-[19px] flex min-w-9 flex-1 items-center px-2', !lm && 'opacity-45')} title={M.label}>
-                    <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3/60" />
-                    <span className="mx-1 flex size-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface"><M.Icon className="tint-fg size-3.5" style={{ '--c': M.color } as CSSProperties} /></span>
-                    <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3/60" />
+                  <div className={cx('mt-[19px] flex min-w-9 flex-1 items-center px-2', !lm && 'opacity-45')} title={moving ? `${M.label}, on the way to ${next.name}` : M.label}>
+                    <span className={rule(done || moving)} />
+                    <span className={cx('mx-1 flex size-7 shrink-0 items-center justify-center rounded-full border', moving ? 'border-brand bg-brand text-brand-ink' : done ? 'border-ink bg-surface' : 'border-line bg-surface')}>
+                      {moving ? <M.Icon className="size-3.5" /> : <M.Icon className="tint-fg size-3.5" style={{ '--c': M.color } as CSSProperties} />}
+                    </span>
+                    <span className={rule(done)} />
                   </div>
                 )}
               </li>
@@ -239,11 +252,12 @@ export function ExpenseRow({ e }: { e: Expense }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-[15px] leading-tight font-semibold">{e.title}</span>
-            {e.isFixed && <Badge tone="sea">Fixed</Badge>}
-            {e.originalCurrency && <Badge>{e.originalCurrency}</Badge>}
+            {/* two lines on phones, so a long title is not cut to a few letters */}
+            <span className="line-clamp-2 min-w-0 text-[15px] leading-tight font-semibold break-words sm:line-clamp-1">{e.title}</span>
+            {e.isFixed && <Badge tone="sea" className="shrink-0">Fixed</Badge>}
+            {e.originalCurrency && <Badge className="shrink-0">{e.originalCurrency}</Badge>}
           </span>
-          <span className="mt-0.5 block truncate text-xs text-ink-3">
+          <span className="mt-0.5 line-clamp-2 text-xs text-ink-3 sm:line-clamp-1">
             {isS ? 'Payment' : `${payer?.name ?? '?'} paid`} · {dayLabel(e.date, ctx.trip.startDate)} · {isS ? `to ${ctx.memberById.get(e.participants[0])?.name}` : `${plural(e.participants.length, 'person', 'people')}${mineShare ? ' incl. you' : ''}`}
           </span>
         </span>
