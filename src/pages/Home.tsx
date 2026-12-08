@@ -123,7 +123,8 @@ export default function Home() {
                       <span className="flex min-w-6 flex-1 items-center" aria-hidden><span className="h-0 flex-1 border-t-2 border-dotted border-ink-3/60" /><ArrowRight className="size-3.5 text-ink-3" /></span>
                       <span className="sr-only">to</span>
                       <span className="truncate">{t.destination}</span>
-                      <span className="label ml-2 flex shrink-0 items-center gap-1"><Users className="size-3.5" /> {t.memberUids.length}</span>
+                      {/* the demo's other travellers are placeholders without accounts, so this count would read 1 */}
+                      {!t.isDemo && <span className="label ml-2 flex shrink-0 items-center gap-1"><Users className="size-3.5" /> {t.memberUids.length}</span>}
                     </div>
                   </Card>
                 </Link>
