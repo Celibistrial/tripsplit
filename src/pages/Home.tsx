@@ -1,8 +1,8 @@
-import { ArrowRight, Calculator, Compass, LogIn, MapPinned, Plus, Radio, Ticket, TrainFront, Users } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowRight, Compass, LogIn, MapPinned, Plus, Ticket, TrainFront, Users, WifiOff } from 'lucide-react';
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo, ThemeToggle } from '../components/Chrome';
-import { Badge, Button, Card, ErrorBox, errorMessage, Field, Input, Select, Sheet, Spinner, useToast } from '../components/ui';
+import { Badge, Button, Card, cx, ErrorBox, errorMessage, Field, Input, Select, Sheet, Spinner, useToast } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { createTrip, myTrips } from '../lib/db';
 import { createDemoTrip } from '../lib/demo';
@@ -69,14 +69,13 @@ export default function Home() {
         {authError && <div className="mb-4"><ErrorBox>{authError}</ErrorBox></div>}
 
         {/* hero */}
-        <section className="grid items-center gap-x-10 gap-y-10 pt-6 pb-4 sm:pt-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:pb-10">
+        <section className="grid items-center gap-x-10 gap-y-12 pt-5 pb-4 sm:pt-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:pb-10">
           <div className="rise min-w-0">
-            <p className="label flex items-center gap-2"><span className="inline-block h-px w-6 bg-ink-3" aria-hidden /> Group trips, minus the awkward maths</p>
-            <h1 className="mt-4 font-display text-[clamp(34px,12.3vw,92px)] leading-[0.88] font-black tracking-[-0.015em] whitespace-nowrap uppercase lg:text-[clamp(64px,7vw,92px)]">
+            <h1 className="font-display text-[clamp(34px,12.3vw,92px)] leading-[0.88] font-black tracking-[-0.015em] whitespace-nowrap uppercase lg:text-[clamp(64px,7vw,92px)]">
               Plan the route.<br />Split the bill.<br />
-              <span className="relative mt-[0.06em] inline-block -rotate-[1.2deg] rounded-[0.08em] bg-brand px-[0.12em] pt-[0.03em] pb-[0.01em] text-brand-ink">Stay friends.</span>
+              <span className="relative mt-[0.06em] swipe inline-block -rotate-[1.2deg] rounded-[0.08em] bg-brand px-[0.12em] pt-[0.03em] pb-[0.01em] text-brand-ink">Stay friends.</span>
             </h1>
-            <p className="mt-6 max-w-lg text-base leading-relaxed text-ink-2 sm:text-[17px]">
+            <p className="mt-6 max-w-[34rem] text-base leading-relaxed text-pretty text-ink-2 sm:text-[17px]">
               One shared plan for every stop, every ride and every rupee. Late joiners only pay for what they were there for, and at the end everyone settles up in the fewest possible payments.
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
@@ -133,22 +132,17 @@ export default function Home() {
           )}
         </section>
 
-        {/* how it works */}
-        <section className="mt-12 grid gap-x-6 gap-y-6 sm:mt-16 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { Icon: MapPinned, title: 'Multi-stop routes', body: 'Any number of stops, drag to reorder, a travel mode for every leg, and a live map.' },
-            { Icon: Users, title: 'People come and go', body: 'Join mid-trip or leave early. You are only charged for what happened while you were there.' },
-            { Icon: Calculator, title: 'Fair to the paisa', body: 'Equal, exact, shares or % splits. Rounding always adds up to the exact total.' },
-            { Icon: Radio, title: 'Live for everyone', body: 'Every change syncs instantly to the whole group, even after you go offline for a while.' },
-          ].map(({ Icon, title, body }, i) => (
-            <div key={title} className="border-t-[1.5px] border-ink pt-3">
-              <div className="flex items-center justify-between"><span className="label">0{i + 1}</span><Icon className="size-[18px] text-ink-3" /></div>
-              <p className="mt-3 font-display text-[22px] leading-none font-extrabold">{title}</p>
-              <p className="mt-2 text-sm leading-relaxed text-ink-3">{body}</p>
+        {/* what it handles, each shown with a scrap of the demo trip rather than an icon */}
+        <section className="mt-12 grid gap-x-6 gap-y-8 sm:mt-16 sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map(({ title, body, specimen }) => (
+            <div key={title} className="min-w-0 border-t-[1.5px] border-ink pt-3.5">
+              <div className="flex h-6 items-center gap-1.5 overflow-hidden whitespace-nowrap" aria-hidden>{specimen}</div>
+              <h3 className="mt-3.5 font-display text-[22px] leading-none font-extrabold">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-pretty text-ink-3">{body}</p>
             </div>
           ))}
         </section>
-        <p className="label mt-14 text-center">Built for PromptWars × CodersOfIITP · GDG IIT Patna</p>
+        <p className="label mx-auto mt-14 max-w-xs text-center text-balance sm:max-w-none">Built for PromptWars × CodersOfIITP, GDG IIT Patna</p>
       </main>
 
       <CreateTripSheet open={creating} onClose={() => setCreating(false)} />
@@ -156,19 +150,47 @@ export default function Home() {
   );
 }
 
+const FEATURES: { title: string; body: string; specimen: ReactNode }[] = [
+  {
+    title: 'Multi-stop routes',
+    body: 'Any number of stops, drag to reorder, a travel mode for every leg, and a live map.',
+    specimen: ['DEL', 'JAI', 'AJM', 'PUS', 'UDA'].map((c, i) => (
+      <Fragment key={c}>
+        {i > 0 && <span className="h-0 min-w-2 flex-1 border-t-2 border-dotted border-ink-3/60" />}
+        <span className={cx('font-display text-[17px] leading-none font-black', i === 2 && '-mx-0.5 rounded-[4px] bg-brand px-1 py-0.5 text-brand-ink')}>{c}</span>
+      </Fragment>
+    )),
+  },
+  {
+    title: 'People come and go',
+    body: 'Join mid-trip or leave early. You are only charged for what happened while you were there.',
+    specimen: <><Badge tone="good">Neha joins Day 4</Badge><Badge>Karan leaves Day 5</Badge></>,
+  },
+  {
+    title: 'Fair to the paisa',
+    body: 'Equal, exact, shares or % splits. Rounding always adds up to the exact total.',
+    specimen: <span className="num font-mono text-[11px] font-medium text-ink-2">₹1,000 ÷ 3 = 333.34 + 333.33 + 333.33</span>,
+  },
+  {
+    title: 'Live for everyone',
+    body: 'Every change syncs instantly to the whole group, even after you go offline for a while.',
+    specimen: <><span className="label mr-1.5 flex items-center gap-1.5"><span className="live-dot text-good" /> Live</span><Badge tone="warn"><WifiOff className="size-3" /> Offline, saved locally</Badge></>,
+  },
+];
+
 /** The product in one picture: a boarding pass for the demo trip, with the settlement on its stub. */
 function HeroPass() {
   const field = (k: string, v: string) => (
     <div className="min-w-0"><p className="label">{k}</p><p className="num mt-1 font-display text-[17px] leading-none font-extrabold whitespace-nowrap min-[380px]:text-xl">{v}</p></div>
   );
   return (
-    <div className="rise rise-2 relative mx-auto w-full max-w-[440px] select-none lg:mr-0" aria-hidden>
+    <div className="relative mx-auto w-full max-w-[440px] select-none lg:mr-0" aria-hidden>
       {/* second ticket peeking out behind */}
-      <div className="ticket absolute inset-x-3 -top-4 bottom-6 -rotate-[6deg] bg-surface-2" />
-      <div className="ticket relative rotate-[2deg] shadow-pop">
+      <div className="ticket pass-fan absolute inset-x-3 -top-4 bottom-6 -rotate-[6deg] bg-surface-2" />
+      <div className="ticket pass-in relative rotate-[2deg] shadow-pop">
         <div className="flex items-center justify-between bg-ink px-5 py-2.5 text-bg">
           <span className="font-mono text-[10.5px] font-semibold tracking-[0.1em] uppercase">Group pass</span>
-          <span className="font-mono text-[10.5px] font-medium tracking-[0.1em] uppercase opacity-70">TS · 0412</span>
+          <span className="font-mono text-[10.5px] font-medium tracking-[0.1em] uppercase opacity-70">TS 0412</span>
         </div>
         <div className="px-5 pt-5 pb-5">
           <div className="flex items-center gap-3">
@@ -178,10 +200,10 @@ function HeroPass() {
               <span className="mx-1.5 flex size-8 items-center justify-center rounded-full bg-brand text-brand-ink"><TrainFront className="size-4" /></span>
               <span className="h-0 flex-1 border-t-2 border-dotted border-ink-3" />
             </div>
-            <div className="text-right"><p className="font-display text-[48px] leading-[0.85] font-black min-[380px]:text-[56px] sm:text-[64px]">UDR</p><p className="mt-1.5 text-xs font-medium text-ink-2">Udaipur</p></div>
+            <div className="text-right"><p className="font-display text-[48px] leading-[0.85] font-black min-[380px]:text-[56px] sm:text-[64px]">UDA</p><p className="mt-1.5 text-xs font-medium text-ink-2">Udaipur</p></div>
           </div>
           <div className="mt-5 grid grid-cols-[auto_auto_auto_auto] justify-between gap-2 border-t border-dashed border-line pt-4">
-            {field('Date', '03 DEC')}{field('Stops', '5')}{field('People', '4')}{field('Spend', '₹27,300')}
+            {field('Date', fmtTicketDate(Date.now() - 4 * 86400000))}{field('Stops', '5')}{field('People', '4')}{field('Spend', '₹27,300')}
           </div>
         </div>
         <div className="perf-h" />
@@ -191,7 +213,7 @@ function HeroPass() {
             <span className="flex size-9 items-center justify-center rounded-full bg-[#17181c] font-display text-base font-extrabold text-white ring-2 ring-brand">A</span>
           </span>
           <div className="min-w-0 flex-1">
-            <p className="label">Settle up · Riya pays Aman</p>
+            <p className="label">Riya pays Aman</p>
             <p className="num mt-0.5 font-display text-[32px] leading-none font-black">₹4,266.67</p>
           </div>
           <div className="barcode h-10 w-16 shrink-0 text-ink opacity-85 max-[360px]:hidden" />
