@@ -18,6 +18,13 @@ interface AuthState {
 
 const Ctx = createContext<AuthState | null>(null);
 const NAME_KEY = 'tripsplit:name';
+export const DEMO_NAME = 'Aman';
+
+/** The name on the linked Google account, if any (the Firebase displayName may still be an older local name). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function googleName(u: User | null) {
+  return u?.providerData.find((p) => p.providerId === 'google.com')?.displayName ?? null;
+}
 
 function readName() {
   try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; }
@@ -37,7 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return onAuthStateChanged(auth, (u) => {
       setUser(u);
-      if (u?.displayName && !readName()) setNameState(u.displayName);
+      const g = googleName(u);
+      const cur = readName();
+      if (g && (!cur || cur === DEMO_NAME)) {
+        setNameState(g);
+        try { localStorage.setItem(NAME_KEY, g); } catch { /* private mode */ }
+      } else if (u?.displayName && !cur) setNameState(u.displayName);
       setReady(true);
     });
   }, []);
@@ -66,7 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (auth.currentUser?.isAnonymous) {
       // keep the same uid so all trips stay attached to this person
       try {
-        await linkWithPopup(auth.currentUser, provider);
+        const cred = await linkWithPopup(auth.currentUser, provider);
+        await adoptGoogleName(cred.user);
         await auth.currentUser.reload();
         setUser({ ...auth.currentUser } as User);
         return;
@@ -75,7 +88,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (code !== 'auth/credential-already-in-use') throw e;
       }
     }
-    await signInWithPopup(auth, provider);
+    const cred = await signInWithPopup(auth, provider);
+    await adoptGoogleName(cred.user);
+  };
+
+  /** A Google account carries a real name; prefer it over nothing or the demo's stand-in. */
+  const adoptGoogleName = async (u: User) => {
+    const g = googleName(u);
+    const current = readName();
+    if (g && (!current || current === DEMO_NAME)) await setName(g);
   };
 
   const signOut = async () => {

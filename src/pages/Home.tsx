@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'r
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo, ThemeToggle } from '../components/Chrome';
 import { Badge, Button, Card, cx, ErrorBox, errorMessage, Field, Input, Select, Sheet, Spinner, useToast } from '../components/ui';
-import { useAuth } from '../lib/auth';
+import { DEMO_NAME, googleName, useAuth } from '../lib/auth';
 import { createTrip, myTrips } from '../lib/db';
 import { createDemoTrip } from '../lib/demo';
 import { fmtTicketDate, fromDateInput, toDateInput } from '../lib/meta';
@@ -11,7 +11,7 @@ import { CURRENCIES, toMinor } from '../lib/money';
 import type { Trip } from '../lib/types';
 
 export default function Home() {
-  const { user, ready, name, setName, ensureSignedIn, signInWithGoogle, error: authError } = useAuth();
+  const { user, ready, name, ensureSignedIn, signInWithGoogle, error: authError } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const [trips, setTrips] = useState<Trip[] | null>(null);
@@ -32,8 +32,8 @@ export default function Home() {
       // reopen your existing demo instead of piling up copies
       const existing = (trips ?? []).find((t) => t.isDemo && t.createdBy === user?.uid && t.status === 'open');
       if (existing) { navigate(`/t/${existing.id}`); return; }
-      const id = await createDemoTrip(name || 'Aman');
-      if (!name) await setName('Aman');
+      // the demo's admin is "Aman" unless you've told us your name; don't adopt that as yours
+      const id = await createDemoTrip(name || DEMO_NAME);
       navigate(`/t/${id}`);
     } catch (e) {
       toast(errorMessage(e), 'bad');
@@ -49,6 +49,24 @@ export default function Home() {
     navigate(`/join/${c}`);
   };
 
+  const returning = !!trips && trips.length > 0;
+  const settling = !ready || (!!user && trips === null && !loadError);
+  const firstName = (googleName(user) ?? name).trim().split(/\s+/)[0] ?? '';
+  const hour = new Date().getHours();
+  const greeting = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const actions = (
+    <>
+      <div className="mt-7 flex flex-wrap gap-2.5">
+        <Button size="lg" className="max-sm:px-4" icon={<Plus className="size-5" strokeWidth={2.5} />} onClick={() => setCreating(true)}>Start a trip</Button>
+        <Button size="lg" variant="secondary" className="max-sm:px-4" loading={demoBusy} icon={<Compass className="size-5" />} onClick={startDemo}>Try the demo trip</Button>
+      </div>
+      <form onSubmit={join} className="mt-4 flex max-w-sm gap-2">
+        <Input aria-label="Join code" placeholder="Have a code? K7Q2XP" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} className="h-11 min-w-0 py-0 font-mono text-[13px] tracking-[0.14em] uppercase placeholder:tracking-[0.04em]" />
+        <Button type="submit" variant="sea" icon={<Ticket className="size-4" />}>Join</Button>
+      </form>
+    </>
+  );
+
   return (
     <div className="min-h-dvh overflow-x-clip">
       <header className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4">
@@ -56,7 +74,7 @@ export default function Home() {
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
           {user && !user.isAnonymous ? (
-            <Badge tone="good" className="max-w-[45vw] truncate">{user.displayName ?? user.email}</Badge>
+            <Badge tone="good" className="max-w-[45vw] truncate">{googleName(user) ?? user.email ?? user.displayName}</Badge>
           ) : (
             <Button size="sm" variant="ghost" icon={<LogIn className="size-4" />} onClick={() => signInWithGoogle().catch((e) => toast(errorMessage(e), 'bad'))}>
               <span className="hidden sm:inline">Sign in with Google</span><span className="sm:hidden">Sign in</span>
@@ -68,33 +86,38 @@ export default function Home() {
       <main className="mx-auto max-w-6xl px-4 pb-16">
         {authError && <div className="mb-4"><ErrorBox>{authError}</ErrorBox></div>}
 
-        {/* hero */}
-        <section className="grid items-center gap-x-10 gap-y-12 pt-5 pb-4 sm:pt-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:pb-10">
-          <div className="rise min-w-0">
-            <h1 className="font-display text-[clamp(34px,12.3vw,92px)] leading-[0.88] font-black tracking-[-0.015em] whitespace-nowrap uppercase lg:text-[clamp(64px,7vw,92px)]">
-              Plan the route.<br />Split the bill.<br />
-              <span className="relative mt-[0.06em] swipe inline-block -rotate-[1.2deg] rounded-[0.08em] bg-brand px-[0.12em] pt-[0.03em] pb-[0.01em] text-brand-ink">Stay friends.</span>
-            </h1>
-            <p className="mt-6 max-w-[34rem] text-base leading-relaxed text-pretty text-ink-2 sm:text-[17px]">
-              One shared plan for every stop, every ride and every rupee. Late joiners only pay for what they were there for, and at the end everyone settles up in the fewest possible payments.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-2.5">
-              <Button size="lg" className="max-sm:px-4" icon={<Plus className="size-5" strokeWidth={2.5} />} onClick={() => setCreating(true)}>Start a trip</Button>
-              <Button size="lg" variant="secondary" className="max-sm:px-4" loading={demoBusy} icon={<Compass className="size-5" />} onClick={startDemo}>Try the demo trip</Button>
+        {settling ? (
+          /* signed in from a previous visit and still fetching their trips: don't flash the pitch */
+          <div className="min-h-[46vh]" aria-hidden />
+        ) : returning ? (
+          /* returning traveller: their trips first, the pitch is for first-timers */
+          <section className="rise pt-6 pb-2 sm:pt-12">
+            <p className="label">{greeting}{firstName ? `, ${firstName}` : ''}</p>
+            <h1 className="mt-2 font-display text-[clamp(40px,10vw,76px)] leading-[0.9] font-black tracking-[-0.01em] uppercase">Where to next?</h1>
+            {actions}
+          </section>
+        ) : (
+          /* first visit: the pitch */
+          <section className="grid items-center gap-x-10 gap-y-12 pt-5 pb-4 sm:pt-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:pb-10">
+            <div className="rise min-w-0">
+              <h1 className="font-display text-[clamp(34px,12.3vw,92px)] leading-[0.88] font-black tracking-[-0.015em] whitespace-nowrap uppercase lg:text-[clamp(64px,7vw,92px)]">
+                Plan the route.<br />Split the bill.<br />
+                <span className="relative mt-[0.06em] swipe inline-block -rotate-[1.2deg] rounded-[0.08em] bg-brand px-[0.12em] pt-[0.03em] pb-[0.01em] text-brand-ink">Stay friends.</span>
+              </h1>
+              <p className="mt-6 max-w-[34rem] text-base leading-relaxed text-pretty text-ink-2 sm:text-[17px]">
+                One shared plan for every stop, every ride and every rupee. Late joiners only pay for what they were there for, and at the end everyone settles up in the fewest possible payments.
+              </p>
+              {actions}
             </div>
-            <form onSubmit={join} className="mt-4 flex max-w-sm gap-2">
-              <Input aria-label="Join code" placeholder="Have a code? K7Q2XP" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} className="h-11 min-w-0 py-0 font-mono text-[13px] tracking-[0.14em] uppercase placeholder:tracking-[0.04em]" />
-              <Button type="submit" variant="sea" icon={<Ticket className="size-4" />}>Join</Button>
-            </form>
-          </div>
-          <HeroPass />
-        </section>
+            <HeroPass />
+          </section>
+        )}
 
         {/* my trips */}
         <section className="mt-10 sm:mt-14">
           <div className="mb-4 flex items-end justify-between gap-3 border-b-[1.5px] border-ink pb-2">
             <h2 className="font-display text-[28px] leading-none font-extrabold">Your trips</h2>
-            {trips && trips.length > 0 && <span className="label">{trips.length} on this device</span>}
+            {trips && trips.length > 0 && <span className="label">{trips.length} {user && !user.isAnonymous ? 'on your account' : 'on this device'}</span>}
           </div>
           {loadError && <ErrorBox>{loadError}</ErrorBox>}
           {trips === null ? (
@@ -133,8 +156,8 @@ export default function Home() {
           )}
         </section>
 
-        {/* what it handles, each shown with a scrap of the demo trip rather than an icon */}
-        <section className="mt-12 grid gap-x-6 gap-y-8 sm:mt-16 sm:grid-cols-2 lg:grid-cols-4">
+        {/* what it handles, each shown with a scrap of the demo trip rather than an icon (first visit only) */}
+        {!returning && <section className="mt-12 grid gap-x-6 gap-y-8 sm:mt-16 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map(({ title, body, specimen }) => (
             <div key={title} className="min-w-0 border-t-[1.5px] border-ink pt-3.5">
               <div className="flex h-6 items-center gap-1.5 overflow-hidden whitespace-nowrap" aria-hidden>{specimen}</div>
@@ -142,7 +165,7 @@ export default function Home() {
               <p className="mt-2 text-sm leading-relaxed text-pretty text-ink-3">{body}</p>
             </div>
           ))}
-        </section>
+        </section>}
         <p className="label mx-auto mt-14 max-w-xs text-center text-balance sm:max-w-none">Built for PromptWars × CodersOfIITP, GDG IIT Patna</p>
       </main>
 
