@@ -1,8 +1,8 @@
-import { ArrowRight, Compass, LogIn, MapPinned, Plus, Ticket, TrainFront, Users, WifiOff } from 'lucide-react';
+import { ArrowRight, Compass, LogIn, LogOut, MapPinned, Plus, Ticket, TrainFront, Users, WifiOff } from 'lucide-react';
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo, ThemeToggle } from '../components/Chrome';
-import { Badge, Button, Card, cx, ErrorBox, errorMessage, Field, Input, Select, Sheet, Spinner, useToast } from '../components/ui';
+import { Badge, Button, Card, cx, ErrorBox, errorMessage, Field, IconButton, Input, Select, Sheet, Spinner, useToast } from '../components/ui';
 import { DEMO_NAME, googleName, useAuth } from '../lib/auth';
 import { createTrip, myTrips } from '../lib/db';
 import { createDemoTrip } from '../lib/demo';
@@ -11,7 +11,7 @@ import { CURRENCIES, toMinor } from '../lib/money';
 import type { Trip } from '../lib/types';
 
 export default function Home() {
-  const { user, ready, name, ensureSignedIn, signInWithGoogle, error: authError } = useAuth();
+  const { user, ready, name, ensureSignedIn, signInWithGoogle, signOut, error: authError } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const [trips, setTrips] = useState<Trip[] | null>(null);
@@ -74,7 +74,12 @@ export default function Home() {
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
           {user && !user.isAnonymous ? (
-            <Badge tone="good" className="max-w-[45vw] truncate">{googleName(user) ?? user.email ?? user.displayName}</Badge>
+            <>
+              <Badge tone="good" className="max-w-[40vw] truncate">{googleName(user) ?? user.email ?? user.displayName}</Badge>
+              <IconButton label="Sign out" onClick={() => signOut().then(() => { setTrips([]); toast('Signed out. Sign in with Google to get your trips back.'); }).catch((e) => toast(errorMessage(e), 'bad'))}>
+                <LogOut className="size-[18px]" />
+              </IconButton>
+            </>
           ) : (
             <Button size="sm" variant="ghost" icon={<LogIn className="size-4" />} onClick={() => signInWithGoogle().catch((e) => toast(errorMessage(e), 'bad'))}>
               <span className="hidden sm:inline">Sign in with Google</span><span className="sm:hidden">Sign in</span>
