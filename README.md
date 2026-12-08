@@ -154,7 +154,7 @@ Open-source libraries are listed in `package.json`. No boilerplate templates bey
 ## Running locally
 
 ```bash
-git clone <this repo> && cd tripsplit
+git clone https://github.com/Celibistrial/tripsplit.git && cd tripsplit
 npm install
 
 # Option A — fully local, no Firebase account needed (requires Java for the emulators)
