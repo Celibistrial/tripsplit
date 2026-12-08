@@ -174,6 +174,16 @@ export default function RouteTab() {
 
   const located = stops.filter((s) => s.lat != null && s.lng != null).length;
 
+  // where the group is on the rail right now, going by the stop times (display only)
+  const now = Date.now();
+  const hereId = [...stops].reverse().find((s) => s.arrival != null && s.arrival <= now && (s.departure == null || s.departure > now))?.id;
+  const legState = (i: number): 'done' | 'moving' | undefined => {
+    const a = stops[i], b = stops[i + 1];
+    if (!a || !b) return undefined;
+    if (b.arrival != null && b.arrival <= now) return 'done';
+    return a.departure != null && a.departure <= now ? 'moving' : undefined;
+  };
+
   if (stops.length === 0) {
     return (
       <EmptyState
@@ -252,6 +262,9 @@ export default function RouteTab() {
                       stop={s}
                       index={i}
                       count={stops.length}
+                      here={hereId === s.id}
+                      railIn={i > 0 && legState(i - 1) === 'done'}
+                      railOut={legState(i) != null}
                       startDate={trip.startDate}
                       onEdit={() => setSheet({ mode: 'edit', stop: s })}
                       onDelete={() => onDelete(i)}
@@ -260,6 +273,7 @@ export default function RouteTab() {
                     />
                     {i < stops.length - 1 && (
                       <LegRow
+                        progress={legState(i)}
                         from={s}
                         to={stops[i + 1]}
                         mode={legMode(legs, s, stops[i + 1])}
@@ -336,8 +350,8 @@ function InsertButton({ label, onClick }: { label: string; onClick: () => void }
 }
 
 /* ---------- stop card ---------- */
-function SortableStop({ stop, index, count, startDate, onEdit, onDelete, onUp, onDown }: {
-  stop: Stop; index: number; count: number; startDate: number;
+function SortableStop({ stop, index, count, startDate, here, railIn, railOut, onEdit, onDelete, onUp, onDown }: {
+  stop: Stop; index: number; count: number; startDate: number; here: boolean; railIn: boolean; railOut: boolean;
   onEdit: () => void; onDelete: () => void; onUp: () => void; onDown: () => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: stop.id });
@@ -353,7 +367,9 @@ function SortableStop({ stop, index, count, startDate, onEdit, onDelete, onUp, o
     >
       {/* rail: the dashed line runs through every stop, the marker sits on it */}
       <div className={RAIL} aria-hidden>
-        {!isDragging && <span className={cx('route-line absolute left-1/2 w-[2px] -translate-x-1/2', isFirst ? 'top-6' : 'top-0', isLast ? 'h-6' : 'bottom-0')} />}
+        {/* solid where the group has already been, dashed for what is still ahead */}
+        {!isDragging && !isFirst && <span className={cx('absolute top-0 left-1/2 h-6 w-[2px] -translate-x-1/2', railIn ? 'bg-ink' : 'route-line')} />}
+        {!isDragging && !isLast && <span className={cx('absolute top-6 bottom-0 left-1/2 w-[2px] -translate-x-1/2', railOut ? 'bg-ink' : 'route-line')} />}
         <span className={cx(
           'relative mx-auto mt-3 flex size-9 items-center justify-center rounded-full font-display text-[17px] leading-none font-extrabold sm:size-10',
           isFirst ? 'bg-ink text-bg' : isLast ? 'bg-brand text-brand-ink shadow-[inset_0_0_0_1.5px_rgb(0_0_0/0.14)]' : 'border-[1.5px] border-ink bg-surface text-ink',
@@ -372,6 +388,7 @@ function SortableStop({ stop, index, count, startDate, onEdit, onDelete, onUp, o
             {isFirst && <Badge tone="neutral" className="border-ink bg-ink text-bg">Origin</Badge>}
             {isLast && <Badge tone="brand">Destination</Badge>}
             {day != null && day >= 1 && <Badge>Day {day}</Badge>}
+            {here && <Badge tone="good"><span className="live-dot" /> Here now</Badge>}
           </div>
           <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] text-ink-3">
             {stop.arrival != null && <span className="inline-flex items-center gap-1"><CalendarClock className="size-3.5" /> Arrive {fmtDateTime(stop.arrival)}</span>}
@@ -409,8 +426,8 @@ function SortableStop({ stop, index, count, startDate, onEdit, onDelete, onUp, o
 }
 
 /* ---------- journey between two stops ---------- */
-function LegRow({ from, to, mode, onMode, onInsert }: {
-  from: Stop; to: Stop; mode: TravelMode | undefined; onMode: (m: TravelMode) => void; onInsert: () => void;
+function LegRow({ from, to, mode, progress, onMode, onInsert }: {
+  from: Stop; to: Stop; mode: TravelMode | undefined; progress?: 'done' | 'moving'; onMode: (m: TravelMode) => void; onInsert: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const effective = mode ?? 'car';
@@ -420,7 +437,13 @@ function LegRow({ from, to, mode, onMode, onInsert }: {
   return (
     <div className="flex gap-2.5 sm:gap-3">
       <div className={RAIL} aria-hidden>
-        <span className="route-line absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2" />
+        {progress === 'moving' ? (
+          <>
+            <span className="absolute top-0 left-1/2 h-1/2 w-[2px] -translate-x-1/2 bg-ink" />
+            <span className="route-line absolute top-1/2 bottom-0 left-1/2 w-[2px] -translate-x-1/2" />
+            <span className="absolute top-1/2 left-1/2 size-2.5 -translate-1/2 rounded-full bg-brand shadow-[0_0_0_2px_var(--ink)]" />
+          </>
+        ) : <span className={cx('absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2', progress === 'done' ? 'bg-ink' : 'route-line')} />}
       </div>
       <div className="min-w-0 flex-1 py-2">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -446,6 +469,8 @@ function LegRow({ from, to, mode, onMode, onInsert }: {
               ~{fmtKm(est.km)} · {fmtDuration(est.hours)}
             </span>
           )}
+          {/* on phones the badge takes its own line so the add button stays level with the mode */}
+          {progress === 'moving' && <span className="flex max-sm:order-last max-sm:basis-full"><Badge tone="brand">On the way</Badge></span>}
           <button
             type="button"
             onClick={onInsert}
