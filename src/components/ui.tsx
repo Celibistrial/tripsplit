@@ -263,6 +263,6 @@ export const useToast = () => useContext(ToastCtx);
 export function errorMessage(e: unknown): string {
   const code = (e as { code?: string })?.code;
   if (code === 'permission-denied') return 'You do not have permission to do that (only trip admins can, or the trip is closed).';
-  if (code === 'unavailable') return 'You seem to be offline. Please try again when you\'re back online.';
+  if (code === 'unavailable' || code === 'auth/network-request-failed') return 'You seem to be offline. Please try again when you\'re back online.';
   return e instanceof Error ? e.message : String(e);
 }

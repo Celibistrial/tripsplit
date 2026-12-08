@@ -85,7 +85,20 @@ export default function JoinPage() {
         )}
 
         {status === 'loading' && (
-          <Card className="flex items-center gap-3 p-5" aria-busy="true"><Spinner /> <span className="text-sm text-ink-2">Finding your trip…</span></Card>
+          // the outline of the pass that is about to arrive, so the page does not jump when it does
+          <div className="ticket late" aria-busy="true">
+            <div className="px-5 pt-4 pb-5 sm:px-6">
+              <p className="label flex items-center gap-2"><Spinner className="size-3.5" /> Finding your trip…</p>
+              <div className="skeleton mt-3 h-10 w-3/4" />
+              <div className="skeleton mt-3 h-4 w-1/2" />
+              <div className="skeleton mt-4 h-[30px] w-28 rounded-full" />
+            </div>
+            <div className="perf-h" aria-hidden />
+            <div className="space-y-4 px-5 pt-5 pb-5 sm:px-6">
+              <div className="skeleton h-12" />
+              <div className="skeleton h-[52px]" />
+            </div>
+          </div>
         )}
         {status === 'notfound' && (
           <Card className="rise p-5 sm:p-6">
@@ -95,7 +108,16 @@ export default function JoinPage() {
             <Link to="/join" className="tlink mt-4 inline-flex items-center gap-1 text-sm">Try another code <ArrowRight className="size-4" /></Link>
           </Card>
         )}
-        {status === 'error' && <ErrorBox>{err}</ErrorBox>}
+        {status === 'error' && (
+          <Card className="rise p-5 sm:p-6">
+            <h1 className="font-display text-[28px] leading-none font-extrabold">Couldn’t look up that trip</h1>
+            <div className="mt-3"><ErrorBox>{err}</ErrorBox></div>
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <button type="button" className="tlink text-sm" onClick={() => location.reload()}>Try again</button>
+              <Link to="/" className="tlink text-sm">Back home</Link>
+            </div>
+          </Card>
+        )}
 
         {preview && !alreadyMember && (
           <div className="ticket">

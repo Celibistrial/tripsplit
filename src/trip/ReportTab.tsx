@@ -137,6 +137,9 @@ export default function ReportTab() {
     );
   };
 
+  // bars and the donut draw themselves in once, unless the visitor asked for less motion
+  const still = useMemo(() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  const draw = { isAnimationActive: !still, animationDuration: 650, animationEasing: 'ease-out' } as const;
   const axis = { fill: colors.ink3, fontSize: 11, fontFamily: 'Archivo, sans-serif' };
   const figure = { fill: colors.ink, fontSize: 14, fontWeight: 800, fontFamily: 'Archivo, sans-serif', fontStretch: '74%' } as const;
   // series colours: marigold = what was spent / consumed, ink = what was paid / the running total
@@ -258,7 +261,7 @@ export default function ReportTab() {
                 <div className="relative size-48 shrink-0 lg:size-52">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={categoryData} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={0} stroke={colors.surface} strokeWidth={categoryData.length > 1 ? 2 : 0} startAngle={90} endAngle={-270} isAnimationActive={false}>
+                      <Pie data={categoryData} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={0} stroke={colors.surface} strokeWidth={categoryData.length > 1 ? 2 : 0} startAngle={90} endAngle={-270} {...draw}>
                         {categoryData.map((c) => <Cell key={c.key} fill={c.color} />)}
                       </Pie>
                       <Tooltip content={(p) => <Tip {...(p as TipProps)} label={undefined} />} />
@@ -339,7 +342,7 @@ export default function ReportTab() {
                     return <Tip {...tp} label={tp.payload?.[0]?.payload?.label} />;
                   }} />
                   <Area type="linear" dataKey="cumulative" stroke="none" fill={cInk} fillOpacity={0.06} tooltipType="none" activeDot={false} isAnimationActive={false} />
-                  <Bar dataKey="amount" name="Spent that day" fill={cSpend} radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false}>
+                  <Bar dataKey="amount" name="Spent that day" fill={cSpend} radius={[4, 4, 0, 0]} maxBarSize={44} {...draw}>
                     {/* only the biggest day is labelled; the tooltip and the table carry the rest */}
                     <LabelList dataKey="amount" content={(l) => {
                       const { x, y, width, index, value } = l as { x?: number; y?: number; width?: number; index?: number; value?: number };
